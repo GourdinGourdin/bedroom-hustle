@@ -1,0 +1,3 @@
+# Web UI panels plus a canvas scene, not a game engine
+
+The game is a web idle game that is mostly buttons, lists and numbers, with one 2D isometric scene. We build it in TypeScript + Vite with the panels as ordinary web UI (React), the scene drawn on a canvas (PixiJS), and the game rules in a separate plain-TypeScript module that knows nothing about either. We rejected a browser game engine (Phaser) and Godot-exported-to-web because drawing an idle game's UI inside a canvas is far more work than web UI, and because keeping the rules separate from the drawing lets the economy be tested and tuned without graphics.
