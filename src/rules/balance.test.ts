@@ -16,4 +16,15 @@ describe("the bedroom balance table", () => {
   it("leaves the first gig free so a new player can start earning", () => {
     expect(balance.gigs[0]?.unlockPrice).toBe(0);
   });
+
+  it("has Prompting, Coding and Sales, with Sales raising every gig a little", () => {
+    const gigIds = balance.gigs.map((gig) => gig.id);
+    const byId = Object.fromEntries(balance.skills.map((skill) => [skill.id, skill]));
+    expect(Object.keys(byId)).toEqual(["prompting", "coding", "sales"]);
+    expect(byId.prompting?.affects).toEqual(["blog", "logo"]);
+    expect(byId.coding?.affects).toEqual(["chatbot", "spreadsheet", "wrapper"]);
+    expect(byId.sales?.affects).toEqual(gigIds);
+    expect(byId.sales!.payoutBoostPerLevel).toBeLessThan(byId.prompting!.payoutBoostPerLevel);
+    balance.skills.forEach((skill) => expect(skill.costGrowth).toBeGreaterThan(1));
+  });
 });

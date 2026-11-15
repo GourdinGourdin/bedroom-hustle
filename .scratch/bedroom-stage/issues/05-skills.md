@@ -4,12 +4,12 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] Each skill shows its level, next price, affected gigs and the boost the next level gives
-- [ ] Each level costs more than the last
-- [ ] A skill raises payout only for its own gigs
-- [ ] Boosts apply to both the character's and agents' gigs, and displayed payouts and income per second update
-- [ ] Tests cover skill targeting and rising cost through the rules module
+- [x] Each skill shows its level, next price, affected gigs and the boost the next level gives
+- [x] Each level costs more than the last
+- [x] A skill raises payout only for its own gigs
+- [x] Boosts apply to both the character's and agents' gigs, and displayed payouts and income per second update
+- [x] Tests cover skill targeting and rising cost through the rules module

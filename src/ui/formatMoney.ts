@@ -11,3 +11,13 @@ export function formatMoney(amount: number): string {
   const rounded = Math.floor(value * 10) / 10;
   return `$${rounded}${UNITS[unit]}`;
 }
+
+/**
+ * A gig's payout, precise enough that small skill boosts show: cents below
+ * $100 ($1.05), the short form above. Rounds down like formatMoney.
+ */
+export function formatPayout(amount: number): string {
+  if (amount >= 100) return formatMoney(amount);
+  const cents = Math.floor(Math.max(0, amount) * 100 + 1e-9);
+  return `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
+}

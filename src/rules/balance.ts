@@ -13,4 +13,9 @@ export const balance: BalanceTable = {
     { id: "spreadsheet", name: "Automate a client's spreadsheet", unlockPrice: 6000, durationSeconds: 20, payout: 350 },
     { id: "wrapper", name: 'Ship a "wrapper" app', unlockPrice: 60000, durationSeconds: 40, payout: 2500 },
   ],
+  skills: [
+    { id: "prompting", name: "Prompting", baseCost: 25, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["blog", "logo"] },
+    { id: "coding", name: "Coding", baseCost: 400, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["chatbot", "spreadsheet", "wrapper"] },
+    { id: "sales", name: "Sales", baseCost: 150, costGrowth: 1.15, payoutBoostPerLevel: 0.02, affects: ["blog", "logo", "chatbot", "spreadsheet", "wrapper"] },
+  ],
 };

@@ -10,6 +10,11 @@ const balance: BalanceTable = {
     { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50 },
     { id: "app", name: "Test app", unlockPrice: 100, durationSeconds: 40, payout: 400 },
   ],
+  skills: [
+    { id: "words", name: "Test words", baseCost: 10, costGrowth: 2, payoutBoostPerLevel: 0.5, affects: ["post"] },
+    { id: "code", name: "Test code", baseCost: 20, costGrowth: 1.5, payoutBoostPerLevel: 1, affects: ["logo", "app"] },
+    { id: "charm", name: "Test charm", baseCost: 40, costGrowth: 2, payoutBoostPerLevel: 0.1, affects: ["post", "logo", "app"] },
+  ],
 };
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
@@ -266,5 +271,104 @@ describe("saving and loading", () => {
     const game = loadGame(JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(5);
     expect(readGame(balance, game).gigs[0]?.working).toBe(false);
+  });
+});
+
+describe("skills", () => {
+  const level = (game: ReturnType<typeof createGame>, skillId: string) =>
+    applyAction(balance, game, { type: "levelSkill", skillId });
+  const skill = (game: ReturnType<typeof createGame>, skillId: string) =>
+    readGame(balance, game).skills.find((s) => s.id === skillId)!;
+  const payouts = (game: ReturnType<typeof createGame>) =>
+    readGame(balance, game).gigs.map((gig) => gig.payout);
+
+  it("start at level 0 with their base price, unaffordable with no money", () => {
+    expect(readGame(balance, createGame()).skills.map((s) => [s.id, s.level, s.nextPrice, s.canLevel])).toEqual([
+      ["words", 0, 10, false],
+      ["code", 0, 20, false],
+      ["charm", 0, 40, false],
+    ]);
+  });
+
+  it("level up, deducting the price, once the player can afford it", () => {
+    const game = level(withMoney(15), "words");
+    expect(readGame(balance, game).money).toBe(5);
+    expect(skill(game, "words").level).toBe(1);
+  });
+
+  it("refuse a level the player cannot afford and keep the money", () => {
+    const game = level(withMoney(5), "words");
+    expect(readGame(balance, game).money).toBe(5);
+    expect(skill(game, "words").level).toBe(0);
+  });
+
+  it("ignore a skill that does not exist", () => {
+    const game = level(withMoney(15), "nope");
+    expect(readGame(balance, game).money).toBe(15);
+  });
+
+  it("cost more at each level than the last", () => {
+    let game = withMoney(100);
+    const prices: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      prices.push(skill(game, "words").nextPrice);
+      game = level(game, "words");
+    }
+    expect(prices).toEqual([10, 20, 40]);
+    expect(readGame(balance, game).money).toBe(30);
+    expect(skill(game, "words")).toMatchObject({ level: 3, nextPrice: 80, canLevel: false });
+  });
+
+  it("raise the payout of their own gigs only", () => {
+    expect(payouts(level(withMoney(10), "words"))).toEqual([7.5, 50, 400]);
+    expect(payouts(level(withMoney(20), "code"))).toEqual([5, 100, 800]);
+  });
+
+  it("stack with each other on a gig both affect", () => {
+    let game = level(withMoney(50), "words");
+    game = level(game, "charm");
+    // post: 5 * (1 + 0.5) * (1 + 0.1)
+    expect(readGame(balance, game).gigs[0]?.payout).toBeCloseTo(8.25);
+    expect(readGame(balance, game).gigs[1]?.payout).toBeCloseTo(55);
+  });
+
+  it("make the character's gig pay the raised payout", () => {
+    const game = advance(balance, level(withMoney(10), "words"), 10);
+    expect(readGame(balance, game).money).toBe(7.5);
+  });
+
+  it("make a gig worked by tapping pay the raised payout", () => {
+    let game = level(withMoney(10), "words");
+    for (let i = 0; i < 10; i++) game = applyAction(balance, game, { type: "tap" });
+    expect(readGame(balance, game).money).toBe(7.5);
+  });
+
+  it("show which gigs they affect and what the next level does to each payout", () => {
+    const game = level(withMoney(20), "code");
+    expect(skill(game, "code")).toMatchObject({
+      name: "Test code",
+      payoutBoostPerLevel: 1,
+      affects: [
+        { gigId: "logo", name: "Test logo", payout: 100, nextPayout: 150 },
+        { gigId: "app", name: "Test app", payout: 800, nextPayout: 1200 },
+      ],
+    });
+  });
+
+  it("keep their levels across a save and reload", () => {
+    let game = level(withMoney(30), "words");
+    game = level(game, "code");
+    game = loadGame(saveGame(game));
+    expect(skill(game, "words").level).toBe(1);
+    expect(skill(game, "code").level).toBe(1);
+    expect(payouts(game)).toEqual([7.5, 100, 800]);
+  });
+
+  it("are all at level 0 when an older save has no skill levels", () => {
+    const save = JSON.parse(saveGame(withMoney(10)));
+    delete save.state.skillLevels;
+    const game = loadGame(JSON.stringify(save));
+    expect(readGame(balance, game).money).toBe(10);
+    expect(readGame(balance, game).skills.every((s) => s.level === 0)).toBe(true);
   });
 });

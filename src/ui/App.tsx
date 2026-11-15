@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { GigView } from "../rules/rules";
-import { formatMoney } from "./formatMoney";
+import type { GigView, SkillView } from "../rules/rules";
+import { formatMoney, formatPayout } from "./formatMoney";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
 
@@ -36,6 +36,14 @@ export function App() {
             }
           />
         ))}
+        <h2 className="panel-title panel-title-gap">Skills</h2>
+        {view.skills.map((skill) => (
+          <SkillCard
+            key={skill.id}
+            skill={skill}
+            onPress={() => act({ type: "levelSkill", skillId: skill.id })}
+          />
+        ))}
         <ResetSave onReset={reset} />
       </main>
     </div>
@@ -54,7 +62,7 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
       >
         <span className="gig-row">
           <span className="gig-name">{gig.name}</span>
-          <span className="gig-payout">{formatMoney(gig.payout)}</span>
+          <span className="gig-payout">{formatPayout(gig.payout)}</span>
         </span>
         <span className="gig-row gig-hint">
           <span className="gig-unlock">Unlock for {formatMoney(gig.unlockPrice)}</span>
@@ -68,7 +76,7 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
     <button type="button" className="gig" data-working={gig.working} onClick={onPress}>
       <span className="gig-row">
         <span className="gig-name">{gig.name}</span>
-        <span className="gig-payout">{formatMoney(gig.payout)}</span>
+        <span className="gig-payout">{formatPayout(gig.payout)}</span>
       </span>
       <span
         className="bar"
@@ -83,6 +91,33 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
       <span className="gig-row gig-hint">
         <span>{gig.working ? "Tap to hustle faster" : "Tap to start"}</span>
         <span>{gig.durationSeconds}s</span>
+      </span>
+    </button>
+  );
+}
+
+/** A skill with its level, next price, and what the next level adds to each gig it affects. */
+function SkillCard({ skill, onPress }: { skill: SkillView; onPress: () => void }) {
+  const percent = Math.round(skill.payoutBoostPerLevel * 100);
+  return (
+    <button type="button" className="gig skill" disabled={!skill.canLevel} onClick={onPress}>
+      <span className="gig-row">
+        <span className="gig-name">
+          {skill.name} <span className="skill-level">Lv {skill.level}</span>
+        </span>
+        <span className="gig-unlock">{formatMoney(skill.nextPrice)}</span>
+      </span>
+      <span className="gig-hint">Next level: +{percent}% payout on</span>
+      <span className="skill-effects">
+        {skill.affects.map((gig) => (
+          <span key={gig.gigId} className="gig-row skill-effect">
+            <span>{gig.name}</span>
+            <span>
+              {formatPayout(gig.payout)} {"\u2192"}{" "}
+              <span className="gig-payout">{formatPayout(gig.nextPayout)}</span>
+            </span>
+          </span>
+        ))}
       </span>
     </button>
   );
