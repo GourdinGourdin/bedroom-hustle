@@ -26,4 +26,11 @@ export const balance: BalanceTable = {
     { id: "gpu", name: "Used GPU off a crypto miner", price: 80000, speedMultiplier: 2.5 },
     { id: "rig", name: "Liquid-cooled rig", price: 200000, speedMultiplier: 3 },
   ],
+  lifestyle: [
+    { id: "chair", name: "Ergonomic chair", price: 100 },
+    { id: "coffee", name: "Coffee machine", price: 1500 },
+    { id: "standing-desk", name: "Standing desk", price: 20000 },
+    { id: "plant", name: "A plant that is still alive", price: 250000 },
+    { id: "coworking", name: "Rent a co-working desk", price: 1000000 },
+  ],
 };

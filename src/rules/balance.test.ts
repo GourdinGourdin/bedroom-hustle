@@ -38,4 +38,11 @@ describe("the bedroom balance table", () => {
       expect(item.speedMultiplier).toBeGreaterThan(previous.speedMultiplier);
     });
   });
+
+  it("has about five lifestyle items, rising in price, ending with the co-working desk", () => {
+    const items = balance.lifestyle;
+    expect(items.length).toBeGreaterThanOrEqual(4);
+    items.slice(1).forEach((item, i) => expect(item.price).toBeGreaterThan(items[i]!.price));
+    expect(items.at(-1)?.name).toBe("Rent a co-working desk");
+  });
 });

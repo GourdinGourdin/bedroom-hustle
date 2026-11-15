@@ -8,6 +8,8 @@ export interface SceneProps {
   progress: number;
   /** Ids of the equipment owned, each drawn in the room. */
   equipmentIds: string[];
+  /** Ids of the lifestyle items owned, each drawn in the room. */
+  lifestyleOwned: string[];
 }
 
 /**
@@ -49,8 +51,10 @@ export function Scene(props: SceneProps) {
         const room = new Container();
         const live = new Graphics();
         const equipment = new Graphics();
-        room.addChild(drawRoom(), equipment, live);
         let drawnEquipment = "";
+        const lifestyle = new Graphics();
+        let lifestyleDrawn = "";
+        room.addChild(drawRoom(), equipment, live, lifestyle);
         app.stage.addChild(room);
 
         let seconds = 0;
@@ -68,6 +72,11 @@ export function Scene(props: SceneProps) {
             drawEquipment(equipment, latest.current.equipmentIds);
           }
           drawLive(live, latest.current, seconds);
+          const lifestyleKey = latest.current.lifestyleOwned.join(",");
+          if (lifestyleKey !== lifestyleDrawn) {
+            lifestyleDrawn = lifestyleKey;
+            drawLifestyle(lifestyle, latest.current.lifestyleOwned);
+          }
         });
       })
       .catch((error: unknown) => {
@@ -141,7 +150,7 @@ function drawRoom(): Graphics {
   return g;
 }
 
-/** The parts that react to the game: the monitor and the character. */
+/** The parts that react to the character's work: the monitor and the character. */
 function drawLive(g: Graphics, { working, progress }: SceneProps, seconds: number): void {
   g.clear();
   const { x0, x1, y, z0, z1 } = SCREEN;
@@ -196,4 +205,52 @@ const EQUIPMENT_SHAPES: Record<string, (g: Graphics) => void> = {
 function drawEquipment(g: Graphics, equipmentIds: string[]): void {
   g.clear();
   for (const id of equipmentIds) EQUIPMENT_SHAPES[id]?.(g);
+}
+
+// Lifestyle: one placeholder shape per owned item, drawn over the character so
+// the ergonomic chair can cover the plain one. Kept apart from the rest of the
+// room; the items sit where they do not hide him.
+
+const LIFESTYLE_DRAWINGS: Record<string, (g: Graphics) => void> = {
+  chair: (g) => {
+    // A padded back with a headrest stripe, armrests and a wheeled base.
+    box(g, [2.4, 2.75, 0.55], [1.0, 0.17, 1.0], 0xd94f4f);
+    box(g, [2.55, 2.76, 1.2], [0.7, 0.17, 0.2], 0x2b2838);
+    box(g, [2.35, 2.05, 0.75], [0.12, 0.75, 0.1], 0x2b2838);
+    box(g, [3.33, 2.05, 0.75], [0.12, 0.75, 0.1], 0x2b2838);
+    box(g, [2.3, 2.95, 0], [1.2, 0.12, 0.08], 0x2b2838);
+  },
+  coffee: (g) => {
+    // A little table in the far corner with the machine and a mug.
+    box(g, [4.7, 0.2, 0], [0.9, 0.8, 0.9], 0x7a5a42);
+    box(g, [4.85, 0.3, 0.9], [0.5, 0.45, 0.7], 0x1f1d29);
+    box(g, [4.95, 0.75, 0.9], [0.3, 0.05, 0.25], 0xc0c0c8);
+    box(g, [5.4, 0.55, 0.9], [0.15, 0.15, 0.18], 0xffffff);
+  },
+  "standing-desk": (g) => {
+    // A tall second desk by the bed, with a laptop open on it.
+    box(g, [4.85, 2.3, 0], [0.1, 0.1, 1.5], 0x9aa0b0);
+    box(g, [5.55, 2.3, 0], [0.1, 0.1, 1.5], 0x9aa0b0);
+    box(g, [4.7, 2.1, 1.5], [1.1, 0.8, 0.1], 0xe6e1d6);
+    box(g, [4.95, 2.35, 1.6], [0.6, 0.4, 0.04], 0x8a8fa0);
+    face(g, [[4.95, 2.35, 1.64], [5.55, 2.35, 1.64], [5.55, 2.35, 2.05], [4.95, 2.35, 2.05]], 0x7cf2c2);
+  },
+  plant: (g) => {
+    // A pot in the window corner with a leafy, very much alive top.
+    box(g, [0.35, 0.35, 0], [0.5, 0.5, 0.5], 0xc56a3d);
+    const [x, y] = iso([0.6, 0.6, 1.05]);
+    g.circle(x, y, UNIT * 0.55).fill(0x3fae5a);
+    g.circle(x - UNIT * 0.3, y + UNIT * 0.15, UNIT * 0.35).fill(0x5ccf72);
+  },
+  coworking: (g) => {
+    // Packed boxes by the door and a key card on top: he is moving out.
+    box(g, [4.5, 4.6, 0], [1.1, 1.0, 0.7], 0xc9a26b);
+    box(g, [4.65, 4.75, 0.7], [0.8, 0.7, 0.55], 0xd8b47c);
+    box(g, [4.85, 4.95, 1.25], [0.4, 0.25, 0.03], 0x7cf2c2);
+  },
+};
+
+function drawLifestyle(g: Graphics, owned: string[]): void {
+  g.clear();
+  for (const id of owned) LIFESTYLE_DRAWINGS[id]?.(g);
 }

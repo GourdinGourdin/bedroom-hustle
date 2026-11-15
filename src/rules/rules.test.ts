@@ -21,6 +21,11 @@ const balance: BalanceTable = {
     { id: "screen", name: "Test screen", price: 100, speedMultiplier: 5 },
     { id: "server", name: "Test server", price: 1000, speedMultiplier: 10 },
   ],
+  lifestyle: [
+    { id: "lamp", name: "Test lamp", price: 10 },
+    { id: "sofa", name: "Test sofa", price: 20 },
+    { id: "office", name: "Test office", price: 30 },
+  ],
 };
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
@@ -539,6 +544,19 @@ describe("skills", () => {
   });
 });
 
+describe("equipment and stats together", () => {
+  it("count a faster agent's earnings in the stats", () => {
+    let game: ReturnType<typeof createGame> = { ...createGame(), money: 20 };
+    game = applyAction(balance, game, { type: "buyEquipment", equipmentId: "mouse" });
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+    game = advance(balance, game, 10);
+    const view = readGame(balance, game);
+    expect(view.money).toBe(10);
+    expect(view.stats.moneyEarned).toBe(10);
+    expect(view.stats.gigsCompleted).toBe(2);
+  });
+});
+
 describe("equipment", () => {
   const withMoney = (money: number) => ({ ...createGame(), money });
   const buy = (game: ReturnType<typeof createGame>, equipmentId: string) =>
@@ -659,5 +677,144 @@ describe("equipment", () => {
     expect(view.money).toBe(15);
     expect(view.equipment.every((item) => !item.owned)).toBe(true);
     expect(view.speedMultiplier).toBe(1);
+  });
+});
+
+describe("lifestyle", () => {
+  const buy = (game: ReturnType<typeof createGame>, itemId: string) =>
+    applyAction(balance, game, { type: "buyLifestyle", itemId });
+  const buyAll = (game: ReturnType<typeof createGame>) => buy(buy(buy(game, "lamp"), "sofa"), "office");
+
+  it("lists the items in order, with only the first one buyable", () => {
+    const view = readGame(balance, withMoney(100));
+    expect(view.lifestyle.map((item) => [item.id, item.owned, item.next, item.canBuy])).toEqual([
+      ["lamp", false, true, true],
+      ["sofa", false, false, false],
+      ["office", false, false, false],
+    ]);
+  });
+
+  it("buys the next item for its price", () => {
+    const game = buy(withMoney(100), "lamp");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(90);
+    expect(view.lifestyle[0]).toMatchObject({ owned: true, next: false });
+    expect(view.lifestyle[1]).toMatchObject({ next: true, canBuy: true });
+  });
+
+  it("ignores an item bought out of order", () => {
+    const game = buy(withMoney(100), "sofa");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(100);
+    expect(view.lifestyle.every((item) => !item.owned)).toBe(true);
+  });
+
+  it("ignores an item already owned", () => {
+    const game = buy(buy(withMoney(100), "lamp"), "lamp");
+    expect(readGame(balance, game).money).toBe(90);
+  });
+
+  it("cannot buy the next item without enough money", () => {
+    const game = buy(withMoney(5), "lamp");
+    const view = readGame(balance, game);
+    expect(view.lifestyle[0]).toMatchObject({ owned: false, canBuy: false });
+    expect(view.money).toBe(5);
+  });
+
+  it("does not complete the stage before the last item", () => {
+    const view = readGame(balance, buy(buy(withMoney(100), "lamp"), "sofa"));
+    expect(view.stageComplete).toBe(false);
+    expect(view.showEndScreen).toBe(false);
+  });
+
+  it("completes the stage and shows the end screen when the last item is bought", () => {
+    const view = readGame(balance, buyAll(withMoney(100)));
+    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
+    expect(view.stageComplete).toBe(true);
+    expect(view.showEndScreen).toBe(true);
+  });
+
+  it("hides the end screen for good once dismissed, keeping everything else", () => {
+    const complete = buyAll(withMoney(100));
+    const dismissed = applyAction(balance, complete, { type: "dismissEndScreen" });
+    const view = readGame(balance, dismissed);
+    expect(view.showEndScreen).toBe(false);
+    expect(view.stageComplete).toBe(true);
+    expect(view.money).toBe(40);
+    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
+    expect(readGame(balance, advance(balance, dismissed, 1000)).showEndScreen).toBe(false);
+  });
+
+  it("keeps playing after the stage is complete", () => {
+    const dismissed = applyAction(balance, buyAll(withMoney(100)), { type: "dismissEndScreen" });
+    expect(readGame(balance, advance(balance, dismissed, 10)).money).toBe(45);
+  });
+
+  it("keeps lifestyle and stage completion across a save, without showing the end screen again", () => {
+    const owned = buy(withMoney(100), "lamp");
+    expect(readGame(balance, loadGame(saveGame(owned))).lifestyle[0]?.owned).toBe(true);
+
+    const dismissed = applyAction(balance, buyAll(withMoney(100)), { type: "dismissEndScreen" });
+    const view = readGame(balance, loadGame(saveGame(dismissed)));
+    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
+    expect(view.stageComplete).toBe(true);
+    expect(view.showEndScreen).toBe(false);
+  });
+
+  it("loads a save made before lifestyle existed with nothing owned", () => {
+    const oldSave = { version: 1, state: { money: 42, currentGig: null, unlockedGigIds: [] } };
+    const view = readGame(balance, loadGame(JSON.stringify(oldSave)));
+    expect(view.lifestyle.every((item) => !item.owned)).toBe(true);
+    expect(view.stageComplete).toBe(false);
+    expect(view.showEndScreen).toBe(false);
+  });
+});
+
+describe("stats", () => {
+  it("start at zero in a new game", () => {
+    expect(readGame(balance, createGame()).stats).toEqual({
+      playedSeconds: 0,
+      moneyEarned: 0,
+      gigsCompleted: 0,
+      agentsOwned: 0,
+    });
+  });
+
+  it("count time played through advance", () => {
+    const game = advance(balance, advance(balance, createGame(), 12.5), 30);
+    expect(readGame(balance, game).stats.playedSeconds).toBe(42.5);
+  });
+
+  it("count money earned and gigs completed by the character, including by tapping", () => {
+    let game = advance(balance, started(), 29);
+    game = applyAction(balance, game, { type: "tap" });
+    const { stats } = readGame(balance, game);
+    expect(stats.moneyEarned).toBe(15);
+    expect(stats.gigsCompleted).toBe(3);
+  });
+
+  it("count money earned and gigs completed by every agent", () => {
+    // 20 money from the character, then one agent bought for 10.
+    let game = applyAction(balance, withMoney(20), { type: "buyAgent", gigId: "post" });
+    game = advance(balance, game, 20);
+    // In 20 seconds the character completes 2 posts and the agent 2 more.
+    const { stats } = readGame(balance, game);
+    expect(stats.gigsCompleted).toBe(4 + 4);
+    expect(stats.moneyEarned).toBe(40);
+    expect(stats.agentsOwned).toBe(1);
+  });
+
+  it("are not lowered by spending", () => {
+    const game = applyAction(balance, withMoney(100), { type: "buyLifestyle", itemId: "lamp" });
+    expect(readGame(balance, game).stats.moneyEarned).toBe(100);
+  });
+
+  it("count agents owned across every gig", () => {
+    let game = withMoney(100);
+    game = applyAction(balance, game, { type: "unlockGig", gigId: "logo" });
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "logo" });
+    expect(readGame(balance, game).stats.agentsOwned).toBe(3);
   });
 });

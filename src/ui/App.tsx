@@ -1,6 +1,7 @@
 import { useState } from "react";
-import type { EquipmentView, GigView, SkillView } from "../rules/rules";
+import type { EquipmentView, GameStats, GigView, LifestyleView, SkillView } from "../rules/rules";
 import { formatDuration, formatIncome, formatMoney, formatPayout } from "./formatMoney";
+import { formatPlayTime } from "./formatPlayTime";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
 
@@ -23,6 +24,7 @@ export function App() {
           working={current !== undefined}
           progress={current?.progress ?? 0}
           equipmentIds={view.equipment.filter((item) => item.owned).map((item) => item.id)}
+          lifestyleOwned={view.lifestyle.filter((item) => item.owned).map((item) => item.id)}
         />
       </div>
 
@@ -73,8 +75,23 @@ export function App() {
             onBuy={() => act({ type: "buyEquipment", equipmentId: item.id })}
           />
         ))}
+        <h2 className="panel-title panel-title-gap">Lifestyle</h2>
+        {view.lifestyle.map((item) => (
+          <LifestyleCard
+            key={item.id}
+            item={item}
+            onBuy={() => act({ type: "buyLifestyle", itemId: item.id })}
+          />
+        ))}
+        {view.stageComplete && (
+          <p className="lifestyle-done">Bedroom stage complete. The next stage is coming soon.</p>
+        )}
         <ResetSave onReset={reset} />
       </main>
+
+      {view.showEndScreen && (
+        <EndScreen stats={view.stats} onDismiss={() => act({ type: "dismissEndScreen" })} />
+      )}
     </div>
   );
 }
@@ -204,6 +221,63 @@ function EquipmentCard({ item, onBuy }: { item: EquipmentView; onBuy: () => void
 
 function formatSpeed(multiplier: number): string {
   return `\u00d7${Math.round(multiplier * 100) / 100}`;
+}
+
+/** A lifestyle item: owned, the next one to buy, or waiting for the ones before it. */
+function LifestyleCard({ item, onBuy }: { item: LifestyleView; onBuy: () => void }) {
+  return (
+    <button
+      type="button"
+      className="gig lifestyle"
+      data-owned={item.owned}
+      data-locked={!item.owned && !item.next}
+      disabled={!item.canBuy}
+      onClick={onBuy}
+    >
+      <span className="gig-row">
+        <span className="gig-name">{item.name}</span>
+        <span className={item.owned ? "lifestyle-owned" : "gig-unlock"}>
+          {item.owned ? "Owned" : formatMoney(item.price)}
+        </span>
+      </span>
+      {!item.owned && !item.next && <span className="gig-hint">Buy the one before first</span>}
+    </button>
+  );
+}
+
+/** Shown once, when the last lifestyle item is bought. Dismissing it keeps everything. */
+function EndScreen({ stats, onDismiss }: { stats: GameStats; onDismiss: () => void }) {
+  return (
+    <div className="end-backdrop">
+      <div className="end" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <h2 id="end-title" className="end-title">You rented a co-working desk</h2>
+        <p className="end-text">
+          The bedroom stage is complete. The next stage is coming soon.
+        </p>
+        <dl className="end-stats">
+          <div>
+            <dt>Time played</dt>
+            <dd>{formatPlayTime(stats.playedSeconds)}</dd>
+          </div>
+          <div>
+            <dt>Money earned</dt>
+            <dd>{formatMoney(stats.moneyEarned)}</dd>
+          </div>
+          <div>
+            <dt>Gigs completed</dt>
+            <dd>{stats.gigsCompleted.toLocaleString("en-US")}</dd>
+          </div>
+          <div>
+            <dt>Agents owned</dt>
+            <dd>{stats.agentsOwned.toLocaleString("en-US")}</dd>
+          </div>
+        </dl>
+        <button type="button" className="end-button" onClick={onDismiss} autoFocus>
+          Keep playing
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** Wipes the save, but only after the player confirms. */
