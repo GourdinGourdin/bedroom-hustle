@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
@@ -13,11 +13,11 @@ Spec: `.scratch/bedroom-stage/spec.md`
 - [x] Repeat purchases (agents, skill levels) cost a fixed percentage more each time, starting within the 7-15% convention
 - [x] A simulated first playthrough reaches "Rent a co-working desk" in 15-30 minutes, with no gap between purchases longer than about two minutes
 - [x] The tuned balance table is recorded in this ticket under an `## Answer` heading for ticket 10 to use
-- [ ] The author has reviewed the timeline and accepted it
+- [x] The author has reviewed the timeline and accepted it
 
 ## Answer
 
-Proposed balance table, tuned with the prototype. **Not yet accepted by the author** (last checkbox above).
+Balance table tuned with the prototype. Accepted by the author on 2026-11-16.
 
 Run the prototype: `node prototype/economy/play.mjs` (add `--log` for every purchase, `--taps=0` to change the tapping rate).
 
