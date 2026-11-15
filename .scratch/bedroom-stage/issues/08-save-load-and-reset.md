@@ -4,12 +4,12 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] Closing and reopening the game restores money and everything owned
-- [ ] Saving needs no player action
-- [ ] An incompatible or corrupt save results in a clean new game, never a broken screen
-- [ ] Reset asks for confirmation, then starts a new game
-- [ ] Tests cover save round-tripping and version mismatch through the rules module
+- [x] Closing and reopening the game restores money and everything owned
+- [x] Saving needs no player action
+- [x] An incompatible or corrupt save results in a clean new game, never a broken screen
+- [x] Reset asks for confirmation, then starts a new game
+- [x] Tests cover save round-tripping and version mismatch through the rules module

@@ -1,10 +1,11 @@
+import { useState } from "react";
 import type { GigView } from "../rules/rules";
 import { formatMoney } from "./formatMoney";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
 
 export function App() {
-  const { view, act } = useGame();
+  const { view, act, reset } = useGame();
   const current = view.gigs.find((gig) => gig.working);
 
   return (
@@ -35,6 +36,7 @@ export function App() {
             }
           />
         ))}
+        <ResetSave onReset={reset} />
       </main>
     </div>
   );
@@ -83,5 +85,41 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
         <span>{gig.durationSeconds}s</span>
       </span>
     </button>
+  );
+}
+
+/** Wipes the save, but only after the player confirms. */
+function ResetSave({ onReset }: { onReset: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <div className="reset">
+        <button type="button" className="reset-button" onClick={() => setConfirming(true)}>
+          Reset my save
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="reset" role="alertdialog" aria-label="Confirm reset">
+      <p className="reset-question">Wipe all progress and start a new game?</p>
+      <div className="reset-actions">
+        <button type="button" className="reset-button" onClick={() => setConfirming(false)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="reset-button reset-confirm"
+          onClick={() => {
+            setConfirming(false);
+            onReset();
+          }}
+        >
+          Yes, start over
+        </button>
+      </div>
+    </div>
   );
 }
