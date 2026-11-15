@@ -27,4 +27,15 @@ describe("the bedroom balance table", () => {
     expect(byId.sales!.payoutBoostPerLevel).toBeLessThan(byId.prompting!.payoutBoostPerLevel);
     balance.skills.forEach((skill) => expect(skill.costGrowth).toBeGreaterThan(1));
   });
+
+  it("has an equipment ladder where each item costs more and is faster than the one before", () => {
+    const ladder = balance.equipment;
+    expect(ladder.length).toBeGreaterThan(0);
+    expect(ladder[0]!.speedMultiplier).toBeGreaterThan(1);
+    ladder.slice(1).forEach((item, i) => {
+      const previous = ladder[i]!;
+      expect(item.price).toBeGreaterThan(previous.price);
+      expect(item.speedMultiplier).toBeGreaterThan(previous.speedMultiplier);
+    });
+  });
 });

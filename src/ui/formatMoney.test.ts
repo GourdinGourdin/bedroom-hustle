@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatIncome, formatMoney, formatPayout } from "./formatMoney";
+import { formatDuration, formatIncome, formatMoney, formatPayout } from "./formatMoney";
 
 it.each([
   [0, "$0"],
@@ -35,4 +35,13 @@ it.each([
   [2625, "$2.6K"],
 ])("shows a payout of %d as %s", (amount, text) => {
   expect(formatPayout(amount)).toBe(text);
+});
+
+it.each([
+  [2, "2s"],
+  [1.6, "1.6s"],
+  [40 / 3, "13.3s"],
+  [0.25, "0.3s"],
+])("shows a duration of %s seconds as %s", (seconds, text) => {
+  expect(formatDuration(seconds)).toBe(text);
 });

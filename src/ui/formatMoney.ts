@@ -28,3 +28,8 @@ export function formatPayout(amount: number): string {
   const cents = Math.floor(Math.max(0, amount) * 100 + 1e-9);
   return `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
 }
+
+/** A gig's duration in seconds, to one decimal at most: 2s, 1.6s, 13.3s. */
+export function formatDuration(seconds: number): string {
+  return `${Math.round(Math.max(0, seconds) * 10) / 10}s`;
+}

@@ -342,3 +342,12 @@ body {
 .skill-effect .gig-payout {
   font-size: 13px;
 }
+
+.equipment[data-state="owned"] {
+  border-color: var(--accent);
+}
+
+.equipment[data-state="locked"] {
+  border-style: dashed;
+  opacity: 0.6;
+}
