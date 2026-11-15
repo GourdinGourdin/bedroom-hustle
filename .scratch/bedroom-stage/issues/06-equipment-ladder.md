@@ -4,12 +4,12 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] Only the next item on the ladder can be bought; later items are shown but locked
-- [ ] Each purchase shortens gig duration for the character and for agents
-- [ ] Each owned item is visible in the scene
-- [ ] Displayed durations and income per second update after a purchase
-- [ ] Tests cover ladder order and the speed effect through the rules module
+- [x] Only the next item on the ladder can be bought; later items are shown but locked
+- [x] Each purchase shortens gig duration for the character and for agents
+- [x] Each owned item is visible in the scene
+- [x] Displayed durations and income per second update after a purchase
+- [x] Tests cover ladder order and the speed effect through the rules module

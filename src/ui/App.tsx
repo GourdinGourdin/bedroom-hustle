@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { GigView, SkillView } from "../rules/rules";
-import { formatIncome, formatMoney, formatPayout } from "./formatMoney";
+import type { EquipmentView, GigView, SkillView } from "../rules/rules";
+import { formatDuration, formatIncome, formatMoney, formatPayout } from "./formatMoney";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
 
@@ -19,7 +19,11 @@ export function App() {
       </header>
 
       <div className="scene" onPointerDown={() => act({ type: "tap" })}>
-        <Scene working={current !== undefined} progress={current?.progress ?? 0} />
+        <Scene
+          working={current !== undefined}
+          progress={current?.progress ?? 0}
+          equipmentIds={view.equipment.filter((item) => item.owned).map((item) => item.id)}
+        />
       </div>
 
       <main className="panel">
@@ -58,6 +62,17 @@ export function App() {
             onPress={() => act({ type: "levelSkill", skillId: skill.id })}
           />
         ))}
+        <h2 className="panel-title panel-title-spaced">
+          <span>Equipment</span>
+          <span className="panel-title-figure">{formatSpeed(view.speedMultiplier)} speed</span>
+        </h2>
+        {view.equipment.map((item) => (
+          <EquipmentCard
+            key={item.id}
+            item={item}
+            onBuy={() => act({ type: "buyEquipment", equipmentId: item.id })}
+          />
+        ))}
         <ResetSave onReset={reset} />
       </main>
     </div>
@@ -80,7 +95,7 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
         </span>
         <span className="gig-row gig-hint">
           <span className="gig-unlock">Unlock for {formatMoney(gig.unlockPrice)}</span>
-          <span>{gig.durationSeconds}s</span>
+          <span>{formatDuration(gig.durationSeconds)}</span>
         </span>
       </button>
     );
@@ -104,7 +119,7 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
       </span>
       <span className="gig-row gig-hint">
         <span>{gig.working ? "Tap to hustle faster" : "Tap to start"}</span>
-        <span>{gig.durationSeconds}s</span>
+        <span>{formatDuration(gig.durationSeconds)}</span>
       </span>
     </button>
   );
@@ -162,6 +177,33 @@ function SkillCard({ skill, onPress }: { skill: SkillView; onPress: () => void }
       </span>
     </button>
   );
+}
+
+/**
+ * One rung of the equipment ladder: owned, the next one to buy, or locked
+ * until the one before it is bought.
+ */
+function EquipmentCard({ item, onBuy }: { item: EquipmentView; onBuy: () => void }) {
+  const state = item.owned ? "owned" : item.next ? "next" : "locked";
+  return (
+    <div className="agent equipment" data-state={state}>
+      <span className="gig-row">
+        <span className="agent-name">{item.name}</span>
+        <span className="agent-count">{formatSpeed(item.speedMultiplier)} speed</span>
+      </span>
+      {item.owned ? (
+        <span className="gig-hint">Owned</span>
+      ) : (
+        <button type="button" className="agent-buy" disabled={!item.canBuy} onClick={onBuy}>
+          {item.next ? `Buy: ${formatMoney(item.price)}` : `Locked: buy the one above first`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function formatSpeed(multiplier: number): string {
+  return `\u00d7${Math.round(multiplier * 100) / 100}`;
 }
 
 /** Wipes the save, but only after the player confirms. */

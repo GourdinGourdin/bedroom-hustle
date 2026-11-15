@@ -6,6 +6,8 @@ export interface SceneProps {
   working: boolean;
   /** How far along his gig is, from 0 to 1. */
   progress: number;
+  /** Ids of the equipment owned, each drawn in the room. */
+  equipmentIds: string[];
 }
 
 /**
@@ -46,7 +48,9 @@ export function Scene(props: SceneProps) {
 
         const room = new Container();
         const live = new Graphics();
-        room.addChild(drawRoom(), live);
+        const equipment = new Graphics();
+        room.addChild(drawRoom(), equipment, live);
+        let drawnEquipment = "";
         app.stage.addChild(room);
 
         let seconds = 0;
@@ -58,6 +62,11 @@ export function Scene(props: SceneProps) {
           );
           room.scale.set(scale);
           room.position.set(app.screen.width / 2, (app.screen.height - ROOM_HEIGHT * scale) / 2);
+          const equipmentKey = latest.current.equipmentIds.join(",");
+          if (equipmentKey !== drawnEquipment) {
+            drawnEquipment = equipmentKey;
+            drawEquipment(equipment, latest.current.equipmentIds);
+          }
           drawLive(live, latest.current, seconds);
         });
       })
@@ -154,4 +163,37 @@ function drawLive(g: Graphics, { working, progress }: SceneProps, seconds: numbe
   box(g, [2.45, 2.75, 0.55], [0.9, 0.15, 1.0], 0x3a3550);
   const [headX, headY] = iso([2.9, 2.35, 1.75 + bob]);
   g.circle(headX, headY, UNIT * 0.33).fill(0xf2c79b);
+}
+
+// --- Equipment -------------------------------------------------------------
+// Each owned item of the equipment ladder, as a placeholder shape. Drawn on
+// its own layer, between the room and the character, and only when the
+// owned set changes.
+
+const EQUIPMENT_SHAPES: Record<string, (g: Graphics) => void> = {
+  keyboard: (g) => {
+    box(g, [2.45, 1.0, 1.1], [1.0, 0.35, 0.07], 0x2b2838);
+    face(g, [[2.5, 1.05, 1.18], [3.4, 1.05, 1.18], [3.4, 1.3, 1.18], [2.5, 1.3, 1.18]], 0xff8fb1, 0.7);
+  },
+  monitor: (g) => {
+    box(g, [3.8, 0.45, 1.1], [0.5, 0.14, 0.95], 0x2b2838);
+    face(g, [[3.85, 0.6, 1.3], [4.25, 0.6, 1.3], [4.25, 0.6, 1.95], [3.85, 0.6, 1.95]], 0x1d3b4f);
+  },
+  laptop: (g) => {
+    box(g, [1.55, 0.95, 1.1], [0.6, 0.45, 0.04], 0xc9c9d6);
+    face(g, [[1.55, 0.95, 1.14], [2.15, 0.95, 1.14], [2.15, 0.95, 1.6], [1.55, 0.95, 1.6]], 0x9fd3ff);
+  },
+  gpu: (g) => {
+    box(g, [0.35, 0.35, 0], [0.75, 0.6, 0.6], 0x3d3d4a);
+    face(g, [[1.1, 0.45, 0.15], [1.1, 0.85, 0.15], [1.1, 0.85, 0.45], [1.1, 0.45, 0.45]], 0x7cf2c2);
+  },
+  rig: (g) => {
+    box(g, [4.6, 0.35, 0], [0.75, 0.85, 1.55], 0x22202e);
+    face(g, [[4.7, 1.2, 0.2], [5.25, 1.2, 0.2], [5.25, 1.2, 1.35], [4.7, 1.2, 1.35]], 0x6fd8ff, 0.55);
+  },
+};
+
+function drawEquipment(g: Graphics, equipmentIds: string[]): void {
+  g.clear();
+  for (const id of equipmentIds) EQUIPMENT_SHAPES[id]?.(g);
 }

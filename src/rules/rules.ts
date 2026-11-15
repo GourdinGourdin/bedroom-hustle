@@ -26,6 +26,17 @@ export interface SkillBalance {
   affects: string[];
 }
 
+export interface EquipmentBalance {
+  id: string;
+  name: string;
+  price: number;
+  /**
+   * How fast gigs go once this item is owned: the total speed, not stacked on
+   * the items before it. A gig takes its duration divided by this.
+   */
+  speedMultiplier: number;
+}
+
 export interface BalanceTable {
   /** Seconds of work one tap adds to the character's current gig. */
   tapSeconds: number;
@@ -33,6 +44,8 @@ export interface BalanceTable {
   agentCostGrowth: number;
   gigs: GigBalance[];
   skills: SkillBalance[];
+  /** The equipment ladder, in the order it must be bought. */
+  equipment: EquipmentBalance[];
 }
 
 export interface GameState {
@@ -48,6 +61,8 @@ export interface GameState {
    * work in step on one shared timer.
    */
   agents: AgentTeam[];
+  /** Ids of the equipment bought. The ladder is bought in order. */
+  equipmentIds: string[];
 }
 
 export interface AgentTeam {
@@ -61,11 +76,14 @@ export type Action =
   | { type: "tap" }
   | { type: "unlockGig"; gigId: string }
   | { type: "buyAgent"; gigId: string }
-  | { type: "levelSkill"; skillId: string };
+  | { type: "levelSkill"; skillId: string }
+  | { type: "buyEquipment"; equipmentId: string };
 
 export interface GigView extends GigBalance {
   /** What one completion pays now, with skill boosts. */
   payout: number;
+  /** How long one completion takes now, with equipment speed. */
+  durationSeconds: number;
   /** True when this is the gig the character is working by hand. */
   working: boolean;
   /** How far along the character's work on this gig is, from 0 to 1. */
@@ -94,16 +112,28 @@ export interface SkillView extends Omit<SkillBalance, "affects"> {
   affects: { gigId: string; name: string; payout: number; nextPayout: number }[];
 }
 
+export interface EquipmentView extends EquipmentBalance {
+  owned: boolean;
+  /** True for the one item that can be bought now: the first not yet owned. */
+  next: boolean;
+  /** True when this is the next item and the player has enough money for it. */
+  canBuy: boolean;
+}
+
 export interface GameView {
   money: number;
   gigs: GigView[];
   /** Money per second earned by all agents together. */
   agentIncomePerSecond: number;
   skills: SkillView[];
+  /** The equipment ladder in order, with what is owned and what is next. */
+  equipment: EquipmentView[];
+  /** How fast gigs go with the equipment owned; 1 with none. */
+  speedMultiplier: number;
 }
 
 export function createGame(): GameState {
-  return { money: 0, currentGig: null, unlockedGigIds: [], agents: [], skillLevels: {} };
+  return { money: 0, currentGig: null, unlockedGigIds: [], agents: [], skillLevels: {}, equipmentIds: [] };
 }
 
 export function applyAction(balance: BalanceTable, state: GameState, action: Action): GameState {
@@ -150,6 +180,15 @@ export function applyAction(balance: BalanceTable, state: GameState, action: Act
         skillLevels: { ...state.skillLevels, [skill.id]: skillLevel(state, skill) + 1 },
       };
     }
+    case "buyEquipment": {
+      const item = nextEquipment(balance, state);
+      if (!item || item.id !== action.equipmentId || state.money < item.price) return state;
+      return {
+        ...state,
+        money: state.money - item.price,
+        equipmentIds: [...state.equipmentIds, item.id],
+      };
+    }
     case "tap":
       // Tapping speeds up only the character's own gig, never the agents.
       return workCurrentGig(balance, state, balance.tapSeconds);
@@ -168,10 +207,11 @@ function workAgents(balance: BalanceTable, state: GameState, seconds: number): G
   const agents = state.agents.map((team) => {
     const gig = findGig(balance, team.gigId);
     if (!gig) return team;
+    const duration = gigDuration(balance, state, gig);
     const total = team.elapsedSeconds + seconds;
-    const completions = Math.floor(total / gig.durationSeconds);
+    const completions = Math.floor(total / duration);
     money += completions * team.count * gigPayout(balance, state, gig);
-    return { ...team, elapsedSeconds: total - completions * gig.durationSeconds };
+    return { ...team, elapsedSeconds: total - completions * duration };
   });
   return { ...state, money, agents };
 }
@@ -181,14 +221,15 @@ function workCurrentGig(balance: BalanceTable, state: GameState, seconds: number
   if (!state.currentGig) return state;
   const gig = findGig(balance, state.currentGig.gigId);
   if (!gig) return state;
+  const duration = gigDuration(balance, state, gig);
   const total = state.currentGig.elapsedSeconds + seconds;
-  const completions = Math.floor(total / gig.durationSeconds);
+  const completions = Math.floor(total / duration);
   return {
     ...state,
     money: state.money + completions * gigPayout(balance, state, gig),
     currentGig: {
       ...state.currentGig,
-      elapsedSeconds: total - completions * gig.durationSeconds,
+      elapsedSeconds: total - completions * duration,
     },
   };
 }
@@ -197,7 +238,8 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
   return {
     money: state.money,
     agentIncomePerSecond: balance.gigs.reduce(
-      (sum, gig) => sum + agentCount(state, gig.id) * (gigPayout(balance, state, gig) / gig.durationSeconds),
+      (sum, gig) =>
+        sum + agentCount(state, gig.id) * (gigPayout(balance, state, gig) / gigDuration(balance, state, gig)),
       0,
     ),
     gigs: balance.gigs.map((gig) => {
@@ -205,19 +247,33 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
       const unlocked = isUnlocked(state, gig);
       const price = agentPrice(balance, state, gig);
       const team = findTeam(state, gig.id);
+      const duration = gigDuration(balance, state, gig);
       return {
         ...gig,
         payout: gigPayout(balance, state, gig),
+        durationSeconds: duration,
         working,
-        progress: working ? (state.currentGig?.elapsedSeconds ?? 0) / gig.durationSeconds : 0,
+        // A purchase that shortens the gig can leave it past its end until
+        // the next moment of work pays it, so progress is capped at 1.
+        progress: working ? Math.min((state.currentGig?.elapsedSeconds ?? 0) / duration, 1) : 0,
         unlocked,
         canUnlock: !unlocked && state.money >= gig.unlockPrice,
         agentCount: team?.count ?? 0,
         agentPrice: price,
         canBuyAgent: unlocked && state.money >= price,
-        agentProgress: (team?.elapsedSeconds ?? 0) / gig.durationSeconds,
+        agentProgress: Math.min((team?.elapsedSeconds ?? 0) / duration, 1),
       };
     }),
+    equipment: balance.equipment.map((item) => {
+      const next = nextEquipment(balance, state)?.id === item.id;
+      return {
+        ...item,
+        owned: state.equipmentIds.includes(item.id),
+        next,
+        canBuy: next && state.money >= item.price,
+      };
+    }),
+    speedMultiplier: speedMultiplier(balance, state),
     skills: balance.skills.map((skill) => {
       const nextPrice = skillPrice(state, skill);
       const levelledUp: GameState = {
@@ -259,6 +315,29 @@ export function gigPayout(balance: BalanceTable, state: GameState, gig: GigBalan
     }
   }
   return payout;
+}
+
+/**
+ * How long one completion of a gig takes, with equipment speed applied. The
+ * one place a gig's duration is worked out: the character's gig, agents'
+ * earnings and income per second all use it.
+ */
+export function gigDuration(balance: BalanceTable, state: GameState, gig: GigBalance): number {
+  return gig.durationSeconds / speedMultiplier(balance, state);
+}
+
+/** The speed of the furthest equipment owned up the ladder; 1 with none. */
+function speedMultiplier(balance: BalanceTable, state: GameState): number {
+  let speed = 1;
+  for (const item of balance.equipment) {
+    if (state.equipmentIds.includes(item.id)) speed = item.speedMultiplier;
+  }
+  return speed;
+}
+
+/** The first item on the ladder not yet owned, if any is left. */
+function nextEquipment(balance: BalanceTable, state: GameState): EquipmentBalance | undefined {
+  return balance.equipment.find((item) => !state.equipmentIds.includes(item.id));
 }
 
 function skillLevel(state: GameState, skill: SkillBalance): number {

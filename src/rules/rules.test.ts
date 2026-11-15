@@ -16,6 +16,11 @@ const balance: BalanceTable = {
     { id: "code", name: "Test code", baseCost: 20, costGrowth: 1.5, payoutBoostPerLevel: 1, affects: ["logo", "app"] },
     { id: "charm", name: "Test charm", baseCost: 40, costGrowth: 2, payoutBoostPerLevel: 0.1, affects: ["post", "logo", "app"] },
   ],
+  equipment: [
+    { id: "mouse", name: "Test mouse", price: 10, speedMultiplier: 2 },
+    { id: "screen", name: "Test screen", price: 100, speedMultiplier: 5 },
+    { id: "server", name: "Test server", price: 1000, speedMultiplier: 10 },
+  ],
 };
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
@@ -531,5 +536,128 @@ describe("skills", () => {
     const game = loadGame(JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(10);
     expect(readGame(balance, game).skills.every((s) => s.level === 0)).toBe(true);
+  });
+});
+
+describe("equipment", () => {
+  const withMoney = (money: number) => ({ ...createGame(), money });
+  const buy = (game: ReturnType<typeof createGame>, equipmentId: string) =>
+    applyAction(balance, game, { type: "buyEquipment", equipmentId });
+
+  it("lists the ladder in order with only the first item buyable in a new game", () => {
+    const view = readGame(balance, withMoney(10_000));
+    expect(view.equipment.map((item) => [item.id, item.owned, item.next, item.canBuy])).toEqual([
+      ["mouse", false, true, true],
+      ["screen", false, false, false],
+      ["server", false, false, false],
+    ]);
+    expect(view.speedMultiplier).toBe(1);
+  });
+
+  it("buys the next item for its price", () => {
+    const view = readGame(balance, buy(withMoney(15), "mouse"));
+    expect(view.money).toBe(5);
+    expect(view.equipment[0]).toMatchObject({ owned: true, next: false, canBuy: false });
+    expect(view.equipment[1]).toMatchObject({ owned: false, next: true });
+  });
+
+  it("refuses an item further up the ladder than the next one", () => {
+    const game = buy(withMoney(10_000), "screen");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(10_000);
+    expect(view.equipment.every((item) => !item.owned)).toBe(true);
+  });
+
+  it("is bought one item at a time, in order", () => {
+    let game = buy(withMoney(10_000), "mouse");
+    game = buy(game, "server");
+    game = buy(game, "screen");
+    game = buy(game, "server");
+    expect(readGame(balance, game).equipment.map((item) => item.owned)).toEqual([true, true, true]);
+    expect(readGame(balance, game).money).toBe(10_000 - 1110);
+  });
+
+  it("refuses an item the player cannot afford and keeps the money", () => {
+    const game = buy(withMoney(9), "mouse");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(9);
+    expect(view.equipment[0]).toMatchObject({ owned: false, canBuy: false });
+  });
+
+  it("cannot be bought twice, nor past the end of the ladder", () => {
+    let game = buy(buy(buy(withMoney(10_000), "mouse"), "screen"), "server");
+    game = buy(buy(game, "mouse"), "nope");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(10_000 - 1110);
+    expect(view.equipment.some((item) => item.next)).toBe(false);
+  });
+
+  it("shortens the character's gig", () => {
+    let game = buy(withMoney(10), "mouse");
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    // Speed 2: the 10-second post now takes 5 seconds.
+    expect(readGame(balance, advance(balance, game, 4)).money).toBe(0);
+    expect(readGame(balance, advance(balance, game, 5)).money).toBe(5);
+  });
+
+  it("makes taps count for more of the shortened gig", () => {
+    let game = buy(withMoney(10), "mouse");
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    for (let i = 0; i < 5; i++) game = applyAction(balance, game, { type: "tap" });
+    expect(readGame(balance, game).money).toBe(5);
+  });
+
+  it("makes an agent finish its gig faster", () => {
+    let game = applyAction(balance, withMoney(20), { type: "buyAgent", gigId: "post" });
+    const before = advance(balance, game, 5);
+    expect(readGame(balance, before).money).toBe(10);
+    game = buy(game, "mouse");
+    const after = advance(balance, game, 5);
+    expect(readGame(balance, after).money).toBe(5);
+  });
+
+  it("uses the speed of the furthest item owned, not the items stacked", () => {
+    const game = buy(buy(withMoney(110), "mouse"), "screen");
+    const view = readGame(balance, game);
+    expect(view.speedMultiplier).toBe(5);
+    expect(view.gigs.map((gig) => gig.durationSeconds)).toEqual([2, 4, 8]);
+  });
+
+  it("updates displayed durations and agent income per second after a purchase", () => {
+    let game = applyAction(balance, withMoney(20), { type: "buyAgent", gigId: "post" });
+    const before = readGame(balance, game);
+    expect(before.gigs[0]?.durationSeconds).toBe(10);
+    expect(before.agentIncomePerSecond).toBe(0.5);
+    game = buy(game, "mouse");
+    const after = readGame(balance, game);
+    expect(after.gigs[0]?.durationSeconds).toBe(5);
+    expect(after.agentIncomePerSecond).toBe(1);
+    expect(readGame(balance, advance(balance, game, 100)).money).toBe(after.money + 100);
+  });
+
+  it("pays a gig at once when a purchase leaves it already past its new end", () => {
+    let game = applyAction(balance, withMoney(10), { type: "startGig", gigId: "post" });
+    game = advance(balance, game, 8);
+    game = buy(game, "mouse");
+    expect(readGame(balance, game).gigs[0]?.progress).toBe(1);
+    game = advance(balance, game, 0.01);
+    expect(readGame(balance, game).money).toBe(5);
+  });
+
+  it("is kept across a save and reload", () => {
+    const game = loadGame(saveGame(buy(withMoney(15), "mouse")));
+    const view = readGame(balance, game);
+    expect(view.equipment[0]?.owned).toBe(true);
+    expect(view.equipment[1]?.next).toBe(true);
+    expect(view.speedMultiplier).toBe(2);
+  });
+
+  it("is all unowned when an older save has no equipment", () => {
+    const save = JSON.parse(saveGame(withMoney(15)));
+    delete save.state.equipmentIds;
+    const view = readGame(balance, loadGame(JSON.stringify(save)));
+    expect(view.money).toBe(15);
+    expect(view.equipment.every((item) => !item.owned)).toBe(true);
+    expect(view.speedMultiplier).toBe(1);
   });
 });
