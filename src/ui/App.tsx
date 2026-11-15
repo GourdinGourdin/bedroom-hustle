@@ -1,0 +1,60 @@
+import type { GigView } from "../rules/rules";
+import { formatMoney } from "./formatMoney";
+import { Scene } from "./Scene";
+import { useGame } from "./useGame";
+
+export function App() {
+  const { view, act } = useGame();
+  const current = view.gigs.find((gig) => gig.working);
+
+  return (
+    <div className="app">
+      <header className="money">
+        <span className="money-label">Money</span>
+        <span className="money-amount">{formatMoney(view.money)}</span>
+      </header>
+
+      <div className="scene" onPointerDown={() => act({ type: "tap" })}>
+        <Scene working={current !== undefined} progress={current?.progress ?? 0} />
+      </div>
+
+      <main className="panel">
+        <h2 className="panel-title">Gigs</h2>
+        {view.gigs.map((gig) => (
+          <GigCard
+            key={gig.id}
+            gig={gig}
+            onPress={() =>
+              act(gig.working ? { type: "tap" } : { type: "startGig", gigId: gig.id })
+            }
+          />
+        ))}
+      </main>
+    </div>
+  );
+}
+
+function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
+  return (
+    <button type="button" className="gig" data-working={gig.working} onClick={onPress}>
+      <span className="gig-row">
+        <span className="gig-name">{gig.name}</span>
+        <span className="gig-payout">{formatMoney(gig.payout)}</span>
+      </span>
+      <span
+        className="bar"
+        role="progressbar"
+        aria-label={`${gig.name} progress`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(gig.progress * 100)}
+      >
+        <span className="bar-fill" style={{ transform: `scaleX(${gig.progress})` }} />
+      </span>
+      <span className="gig-row gig-hint">
+        <span>{gig.working ? "Tap to hustle faster" : "Tap to start"}</span>
+        <span>{gig.durationSeconds}s</span>
+      </span>
+    </button>
+  );
+}
