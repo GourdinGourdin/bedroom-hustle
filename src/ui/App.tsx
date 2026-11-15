@@ -25,7 +25,13 @@ export function App() {
             key={gig.id}
             gig={gig}
             onPress={() =>
-              act(gig.working ? { type: "tap" } : { type: "startGig", gigId: gig.id })
+              act(
+                !gig.unlocked
+                  ? { type: "unlockGig", gigId: gig.id }
+                  : gig.working
+                    ? { type: "tap" }
+                    : { type: "startGig", gigId: gig.id },
+              )
             }
           />
         ))}
@@ -35,6 +41,27 @@ export function App() {
 }
 
 function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
+  if (!gig.unlocked) {
+    return (
+      <button
+        type="button"
+        className="gig"
+        data-locked="true"
+        disabled={!gig.canUnlock}
+        onClick={onPress}
+      >
+        <span className="gig-row">
+          <span className="gig-name">{gig.name}</span>
+          <span className="gig-payout">{formatMoney(gig.payout)}</span>
+        </span>
+        <span className="gig-row gig-hint">
+          <span className="gig-unlock">Unlock for {formatMoney(gig.unlockPrice)}</span>
+          <span>{gig.durationSeconds}s</span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <button type="button" className="gig" data-working={gig.working} onClick={onPress}>
       <span className="gig-row">

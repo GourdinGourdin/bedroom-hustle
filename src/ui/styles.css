@@ -166,3 +166,26 @@ body {
   background: var(--accent);
   transform-origin: left center;
 }
+
+.gig + .gig {
+  margin-top: 10px;
+}
+
+.gig[data-locked="true"] {
+  min-height: 72px;
+  border-style: dashed;
+}
+
+.gig-unlock {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.gig:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.gig:disabled:active {
+  transform: none;
+}
