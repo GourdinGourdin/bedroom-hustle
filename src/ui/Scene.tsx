@@ -208,7 +208,7 @@ function drawEquipment(g: Graphics, equipmentIds: string[]): void {
 }
 
 // Lifestyle: one placeholder shape per owned item, drawn over the character so
-// the ergonomic chair can cover the plain one. Kept apart from the rest of the
+// the gaming chair can cover the plain one. Kept apart from the rest of the
 // room; the items sit where they do not hide him.
 
 const LIFESTYLE_DRAWINGS: Record<string, (g: Graphics) => void> = {
@@ -221,11 +221,12 @@ const LIFESTYLE_DRAWINGS: Record<string, (g: Graphics) => void> = {
     box(g, [2.3, 2.95, 0], [1.2, 0.12, 0.08], 0x2b2838);
   },
   coffee: (g) => {
-    // A little table in the far corner with the machine and a mug.
-    box(g, [4.7, 0.2, 0], [0.9, 0.8, 0.9], 0x7a5a42);
-    box(g, [4.85, 0.3, 0.9], [0.5, 0.45, 0.7], 0x1f1d29);
-    box(g, [4.95, 0.75, 0.9], [0.3, 0.05, 0.25], 0xc0c0c8);
-    box(g, [5.4, 0.55, 0.9], [0.15, 0.15, 0.18], 0xffffff);
+    // A little table on the right, in front of the standing desk, with the
+    // machine and a mug. Clear of the rig in the far corner.
+    box(g, [5.0, 3.3, 0], [0.9, 0.8, 0.9], 0x7a5a42);
+    box(g, [5.15, 3.4, 0.9], [0.5, 0.45, 0.7], 0x1f1d29);
+    box(g, [5.25, 3.85, 0.9], [0.3, 0.05, 0.25], 0xc0c0c8);
+    box(g, [5.7, 3.65, 0.9], [0.15, 0.15, 0.18], 0xffffff);
   },
   "standing-desk": (g) => {
     // A tall second desk by the bed, with a laptop open on it.
@@ -236,9 +237,10 @@ const LIFESTYLE_DRAWINGS: Record<string, (g: Graphics) => void> = {
     face(g, [[4.95, 2.35, 1.64], [5.55, 2.35, 1.64], [5.55, 2.35, 2.05], [4.95, 2.35, 2.05]], 0x7cf2c2);
   },
   plant: (g) => {
-    // A pot in the window corner with a leafy, very much alive top.
-    box(g, [0.35, 0.35, 0], [0.5, 0.5, 0.5], 0xc56a3d);
-    const [x, y] = iso([0.6, 0.6, 1.05]);
+    // A pot by the window, between the GPU and the bed, with a leafy, very
+    // much alive top.
+    box(g, [0.3, 1.55, 0], [0.5, 0.5, 0.5], 0xc56a3d);
+    const [x, y] = iso([0.55, 1.8, 1.05]);
     g.circle(x, y, UNIT * 0.55).fill(0x3fae5a);
     g.circle(x - UNIT * 0.3, y + UNIT * 0.15, UNIT * 0.35).fill(0x5ccf72);
   },
