@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GigView } from "../rules/rules";
-import { formatMoney } from "./formatMoney";
+import { formatIncome, formatMoney } from "./formatMoney";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
 
@@ -12,7 +12,10 @@ export function App() {
     <div className="app">
       <header className="money">
         <span className="money-label">Money</span>
-        <span className="money-amount">{formatMoney(view.money)}</span>
+        <span className="money-totals">
+          <span className="money-amount">{formatMoney(view.money)}</span>
+          <span className="money-income">{formatIncome(view.agentIncomePerSecond)} from agents</span>
+        </span>
       </header>
 
       <div className="scene" onPointerDown={() => act({ type: "tap" })}>
@@ -34,6 +37,17 @@ export function App() {
                     : { type: "startGig", gigId: gig.id },
               )
             }
+          />
+        ))}
+        <h2 className="panel-title panel-title-spaced">
+          <span>Agents</span>
+          <span className="panel-title-figure">{formatIncome(view.agentIncomePerSecond)}</span>
+        </h2>
+        {view.gigs.map((gig) => (
+          <AgentCard
+            key={gig.id}
+            gig={gig}
+            onBuy={() => act({ type: "buyAgent", gigId: gig.id })}
           />
         ))}
         <ResetSave onReset={reset} />
@@ -85,6 +99,33 @@ function GigCard({ gig, onPress }: { gig: GigView; onPress: () => void }) {
         <span>{gig.durationSeconds}s</span>
       </span>
     </button>
+  );
+}
+
+/** A gig's agents: how many, their shared progress, and a button to hire the next. */
+function AgentCard({ gig, onBuy }: { gig: GigView; onBuy: () => void }) {
+  return (
+    <div className="agent" data-locked={!gig.unlocked}>
+      <span className="gig-row">
+        <span className="agent-name">{gig.name}</span>
+        <span className="agent-count">×{gig.agentCount}</span>
+      </span>
+      {gig.agentCount > 0 && (
+        <span
+          className="bar bar-thin"
+          role="progressbar"
+          aria-label={`${gig.name} agents progress`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(gig.agentProgress * 100)}
+        >
+          <span className="bar-fill" style={{ transform: `scaleX(${gig.agentProgress})` }} />
+        </span>
+      )}
+      <button type="button" className="agent-buy" disabled={!gig.canBuyAgent} onClick={onBuy}>
+        {gig.unlocked ? `Hire an agent: ${formatMoney(gig.agentPrice)}` : "Unlock the gig first"}
+      </button>
+    </div>
   );
 }
 

@@ -11,3 +11,10 @@ export function formatMoney(amount: number): string {
   const rounded = Math.floor(value * 10) / 10;
   return `$${rounded}${UNITS[unit]}`;
 }
+
+/** Money per second: $0.5/s, $12/s, $3.4K/s. Keeps one decimal below $1,000. */
+export function formatIncome(perSecond: number): string {
+  if (perSecond >= 1000) return `${formatMoney(perSecond)}/s`;
+  const rounded = Math.floor(Math.max(0, perSecond) * 10) / 10;
+  return `$${rounded}/s`;
+}

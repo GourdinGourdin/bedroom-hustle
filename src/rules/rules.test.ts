@@ -5,10 +5,11 @@ import type { BalanceTable } from "./rules";
 // A small fixed balance table with round numbers, independent of the real economy.
 const balance: BalanceTable = {
   tapSeconds: 1,
+  agentCostGrowth: 1.5,
   gigs: [
-    { id: "post", name: "Test post", unlockPrice: 0, durationSeconds: 10, payout: 5 },
-    { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50 },
-    { id: "app", name: "Test app", unlockPrice: 100, durationSeconds: 40, payout: 400 },
+    { id: "post", name: "Test post", unlockPrice: 0, durationSeconds: 10, payout: 5, agentBaseCost: 10 },
+    { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50, agentBaseCost: 40 },
+    { id: "app", name: "Test app", unlockPrice: 100, durationSeconds: 40, payout: 400, agentBaseCost: 500 },
   ],
 };
 
@@ -62,10 +63,15 @@ describe("reading the game", () => {
       payout: 5,
       durationSeconds: 10,
       unlockPrice: 0,
+      agentBaseCost: 10,
       working: false,
       progress: 0,
       unlocked: true,
       canUnlock: false,
+      agentCount: 0,
+      agentPrice: 10,
+      canBuyAgent: false,
+      agentProgress: 0,
     });
   });
 
@@ -266,5 +272,143 @@ describe("saving and loading", () => {
     const game = loadGame(JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(5);
     expect(readGame(balance, game).gigs[0]?.working).toBe(false);
+  });
+});
+
+describe("agents", () => {
+  /** A game with `money` and no gig in progress, so only agents can earn. */
+  const idleWith = (money: number) => ({ ...createGame(), money });
+  const buyAgent = (game: ReturnType<typeof createGame>, gigId: string) =>
+    applyAction(balance, game, { type: "buyAgent", gigId });
+
+  it("can be bought for an unlocked gig, for its price", () => {
+    const game = buyAgent(idleWith(25), "post");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(15);
+    expect(view.gigs[0]?.agentCount).toBe(1);
+  });
+
+  it("cannot be bought for a locked gig", () => {
+    const game = buyAgent(idleWith(1000), "logo");
+    const view = readGame(balance, game);
+    expect(view.money).toBe(1000);
+    expect(view.gigs[1]?.agentCount).toBe(0);
+    expect(view.gigs[1]?.canBuyAgent).toBe(false);
+  });
+
+  it("can be bought once the gig is unlocked", () => {
+    let game = applyAction(balance, idleWith(100), { type: "unlockGig", gigId: "logo" });
+    game = buyAgent(game, "logo");
+    const view = readGame(balance, game);
+    expect(view.gigs[1]?.agentCount).toBe(1);
+    expect(view.money).toBe(40);
+  });
+
+  it("cannot be bought without enough money", () => {
+    const view = readGame(balance, buyAgent(idleWith(9), "post"));
+    expect(view.money).toBe(9);
+    expect(view.gigs[0]?.agentCount).toBe(0);
+    expect(view.gigs[0]?.canBuyAgent).toBe(false);
+  });
+
+  it("is shown as affordable once money reaches its price", () => {
+    expect(readGame(balance, idleWith(10)).gigs[0]?.canBuyAgent).toBe(true);
+  });
+
+  it("costs more with each purchase, rounded up to whole money", () => {
+    let game = idleWith(1000);
+    const prices: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      prices.push(readGame(balance, game).gigs[0]!.agentPrice);
+      game = buyAgent(game, "post");
+    }
+    // 10, then 10 x 1.5 = 15, then 10 x 1.5 x 1.5 = 22.5, rounded up to 23.
+    expect(prices).toEqual([10, 15, 23]);
+    expect(readGame(balance, game).money).toBe(1000 - 48);
+    expect(readGame(balance, game).gigs[0]).toMatchObject({ agentCount: 3, agentPrice: 34 });
+  });
+
+  it("prices each gig's agents on their own", () => {
+    let game = applyAction(balance, idleWith(1000), { type: "unlockGig", gigId: "logo" });
+    game = buyAgent(game, "post");
+    expect(readGame(balance, game).gigs[1]?.agentPrice).toBe(40);
+  });
+
+  it("earns money with no player action", () => {
+    const game = advance(balance, buyAgent(idleWith(10), "post"), 10);
+    expect(readGame(balance, game).money).toBe(5);
+  });
+
+  it("repeats its gig forever", () => {
+    const game = advance(balance, buyAgent(idleWith(10), "post"), 1000);
+    expect(readGame(balance, game).money).toBe(500);
+  });
+
+  it("shows how far along the agents' gig is", () => {
+    const game = advance(balance, buyAgent(idleWith(10), "post"), 4);
+    expect(readGame(balance, game).gigs[0]?.agentProgress).toBe(0.4);
+  });
+
+  it("adds output for each agent on the same gig", () => {
+    let game = buyAgent(buyAgent(idleWith(25), "post"), "post");
+    game = advance(balance, game, 10);
+    expect(readGame(balance, game).money).toBe(10);
+  });
+
+  it("works alongside the character's own gig", () => {
+    let game = applyAction(balance, idleWith(10), { type: "startGig", gigId: "post" });
+    game = buyAgent(game, "post");
+    game = advance(balance, game, 10);
+    expect(readGame(balance, game).money).toBe(10);
+  });
+
+  it("is not sped up by tapping", () => {
+    let game = buyAgent(idleWith(10), "post");
+    for (let i = 0; i < 10; i++) game = applyAction(balance, game, { type: "tap" });
+    expect(readGame(balance, game).money).toBe(0);
+    expect(readGame(balance, game).gigs[0]?.agentProgress).toBe(0);
+  });
+
+  it("does not change tapping, which still speeds up only the character's gig", () => {
+    let game = applyAction(balance, idleWith(10), { type: "startGig", gigId: "post" });
+    game = buyAgent(game, "post");
+    for (let i = 0; i < 10; i++) game = applyAction(balance, game, { type: "tap" });
+    // Ten taps finish the character's gig once; the agent has done no work.
+    expect(readGame(balance, game).money).toBe(5);
+    expect(readGame(balance, game).gigs[0]?.agentProgress).toBe(0);
+  });
+
+  it("reports no income per second in a new game", () => {
+    expect(readGame(balance, createGame()).agentIncomePerSecond).toBe(0);
+  });
+
+  it("reports income per second that matches what agents earn", () => {
+    let game = applyAction(balance, idleWith(1000), { type: "unlockGig", gigId: "logo" });
+    game = buyAgent(buyAgent(game, "post"), "post");
+    game = buyAgent(game, "logo");
+    const view = readGame(balance, game);
+    // Two posts: 2 x 5 / 10 = 1 per second. One logo: 50 / 20 = 2.5 per second.
+    expect(view.agentIncomePerSecond).toBe(3.5);
+    const later = readGame(balance, advance(balance, game, 100));
+    expect(later.money - view.money).toBe(view.agentIncomePerSecond * 100);
+  });
+
+  it("does not count the character's own gig in income per second", () => {
+    const game = applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
+    expect(readGame(balance, game).agentIncomePerSecond).toBe(0);
+  });
+
+  it("ignores buying an agent for a gig that does not exist", () => {
+    expect(readGame(balance, buyAgent(idleWith(100), "nope")).money).toBe(100);
+  });
+
+  it("are kept, with their progress, across a save and reload", () => {
+    let game = buyAgent(buyAgent(idleWith(25), "post"), "post");
+    game = advance(balance, game, 4);
+    game = loadGame(saveGame(game));
+    const view = readGame(balance, game);
+    expect(view.gigs[0]).toMatchObject({ agentCount: 2, agentPrice: 23, agentProgress: 0.4 });
+    expect(view.agentIncomePerSecond).toBe(1);
+    expect(readGame(balance, advance(balance, game, 6)).money).toBe(view.money + 10);
   });
 });
