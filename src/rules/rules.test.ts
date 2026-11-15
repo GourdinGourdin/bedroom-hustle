@@ -5,7 +5,11 @@ import type { BalanceTable } from "./rules";
 // A small fixed balance table with round numbers, independent of the real economy.
 const balance: BalanceTable = {
   tapSeconds: 1,
-  gigs: [{ id: "post", name: "Test post", durationSeconds: 10, payout: 5 }],
+  gigs: [
+    { id: "post", name: "Test post", unlockPrice: 0, durationSeconds: 10, payout: 5 },
+    { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50 },
+    { id: "app", name: "Test app", unlockPrice: 100, durationSeconds: 40, payout: 400 },
+  ],
 };
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
@@ -50,11 +54,19 @@ describe("tapping", () => {
 });
 
 describe("reading the game", () => {
-  it("lists the first gig with its payout and duration, idle in a new game", () => {
+  it("lists the first gig with its payout and duration, idle and open in a new game", () => {
     const view = readGame(balance, createGame());
-    expect(view.gigs).toEqual([
-      { id: "post", name: "Test post", payout: 5, durationSeconds: 10, working: false, progress: 0 },
-    ]);
+    expect(view.gigs[0]).toEqual({
+      id: "post",
+      name: "Test post",
+      payout: 5,
+      durationSeconds: 10,
+      unlockPrice: 0,
+      working: false,
+      progress: 0,
+      unlocked: true,
+      canUnlock: false,
+    });
   });
 
   it("shows how far along the character's gig is", () => {
@@ -71,5 +83,114 @@ describe("reading the game", () => {
   it("ignores starting a gig that does not exist", () => {
     const game = applyAction(balance, createGame(), { type: "startGig", gigId: "nope" });
     expect(readGame(balance, game).gigs[0]?.working).toBe(false);
+  });
+});
+
+/** A game where the character has earned `money` from the first gig and is still working it. */
+function withMoney(money: number) {
+  const game = advance(balance, started(), (money / 5) * 10);
+  expect(readGame(balance, game).money).toBe(money);
+  return game;
+}
+
+describe("locked gigs", () => {
+  it("lists every gig with its unlock price, locked except the free one", () => {
+    const gigs = readGame(balance, createGame()).gigs;
+    expect(gigs.map((gig) => [gig.id, gig.unlockPrice, gig.unlocked])).toEqual([
+      ["post", 0, true],
+      ["logo", 20, false],
+      ["app", 100, false],
+    ]);
+  });
+
+  it("cannot be started", () => {
+    const game = applyAction(balance, createGame(), { type: "startGig", gigId: "logo" });
+    const view = readGame(balance, advance(balance, game, 100));
+    expect(view.gigs.some((gig) => gig.working)).toBe(false);
+    expect(view.money).toBe(0);
+  });
+
+  it("does not stop the gig the character is working when he tries to start one", () => {
+    let game = applyAction(balance, started(), { type: "startGig", gigId: "logo" });
+    game = advance(balance, game, 10);
+    expect(readGame(balance, game).money).toBe(5);
+  });
+});
+
+describe("unlocking a gig", () => {
+  it("deducts the price and makes the gig startable", () => {
+    let game = applyAction(balance, withMoney(25), { type: "unlockGig", gigId: "logo" });
+    expect(readGame(balance, game).money).toBe(5);
+    expect(readGame(balance, game).gigs[1]?.unlocked).toBe(true);
+    game = applyAction(balance, game, { type: "startGig", gigId: "logo" });
+    expect(readGame(balance, game).gigs[1]?.working).toBe(true);
+  });
+
+  it("deducts the price only once", () => {
+    let game = applyAction(balance, withMoney(50), { type: "unlockGig", gigId: "logo" });
+    game = applyAction(balance, game, { type: "unlockGig", gigId: "logo" });
+    expect(readGame(balance, game).money).toBe(30);
+  });
+
+  it("does nothing for a gig that is free from the start", () => {
+    const game = applyAction(balance, withMoney(10), { type: "unlockGig", gigId: "post" });
+    expect(readGame(balance, game).money).toBe(10);
+  });
+
+  it("does nothing for a gig that does not exist", () => {
+    const game = applyAction(balance, withMoney(10), { type: "unlockGig", gigId: "nope" });
+    expect(readGame(balance, game).money).toBe(10);
+  });
+});
+
+describe("affordability", () => {
+  it("shows a locked gig as unaffordable when money is short of its price", () => {
+    const view = readGame(balance, withMoney(15));
+    expect(view.gigs[1]?.canUnlock).toBe(false);
+  });
+
+  it("shows a locked gig as affordable once money reaches its price", () => {
+    const view = readGame(balance, withMoney(20));
+    expect(view.gigs[1]?.canUnlock).toBe(true);
+    expect(view.gigs[2]?.canUnlock).toBe(false);
+  });
+
+  it("refuses an unlock the player cannot afford and keeps the money", () => {
+    const game = applyAction(balance, withMoney(15), { type: "unlockGig", gigId: "logo" });
+    const view = readGame(balance, game);
+    expect(view.money).toBe(15);
+    expect(view.gigs[1]?.unlocked).toBe(false);
+  });
+
+  it("does not offer an unlock for a gig already owned", () => {
+    const game = applyAction(balance, withMoney(40), { type: "unlockGig", gigId: "logo" });
+    expect(readGame(balance, game).gigs[1]?.canUnlock).toBe(false);
+  });
+});
+
+describe("one gig at a time", () => {
+  const withLogo = () => applyAction(balance, withMoney(20), { type: "unlockGig", gigId: "logo" });
+
+  it("switching stops the current gig and starts the chosen one", () => {
+    let game = advance(balance, withLogo(), 5);
+    game = applyAction(balance, game, { type: "startGig", gigId: "logo" });
+    const view = readGame(balance, game);
+    expect(view.gigs.filter((gig) => gig.working).map((gig) => gig.id)).toEqual(["logo"]);
+    expect(view.gigs[0]?.progress).toBe(0);
+    expect(view.gigs[1]?.progress).toBe(0);
+  });
+
+  it("only the chosen gig pays after switching", () => {
+    let game = applyAction(balance, withLogo(), { type: "startGig", gigId: "logo" });
+    game = advance(balance, game, 20);
+    // 20 seconds: the logo pays 50 once; the old post gig would have paid 10.
+    expect(readGame(balance, game).money).toBe(50);
+  });
+
+  it("can switch back to an earlier gig", () => {
+    let game = applyAction(balance, withLogo(), { type: "startGig", gigId: "logo" });
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    game = advance(balance, game, 10);
+    expect(readGame(balance, game).money).toBe(5);
   });
 });
