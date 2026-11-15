@@ -311,3 +311,34 @@ body {
 .agent-buy:disabled:active {
   transform: none;
 }
+
+.panel-title-gap {
+  margin-top: 24px;
+}
+
+.skill {
+  min-height: 0;
+  gap: 6px;
+}
+
+.skill-level {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.skill-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.skill-effect {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.skill-effect .gig-payout {
+  font-size: 13px;
+}

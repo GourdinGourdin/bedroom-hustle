@@ -14,12 +14,25 @@ export interface GigBalance {
   agentBaseCost: number;
 }
 
+export interface SkillBalance {
+  id: string;
+  name: string;
+  /** Price of level 1. Level N costs baseCost * costGrowth^(N-1). */
+  baseCost: number;
+  costGrowth: number;
+  /** Each level multiplies an affected gig's payout by (1 + level * this), per skill. */
+  payoutBoostPerLevel: number;
+  /** Ids of the gigs this skill raises the payout of. */
+  affects: string[];
+}
+
 export interface BalanceTable {
   /** Seconds of work one tap adds to the character's current gig. */
   tapSeconds: number;
   /** Each further agent of a gig costs this many times the one before. */
   agentCostGrowth: number;
   gigs: GigBalance[];
+  skills: SkillBalance[];
 }
 
 export interface GameState {
@@ -28,6 +41,8 @@ export interface GameState {
   currentGig: { gigId: string; elapsedSeconds: number } | null;
   /** Gigs bought with a one-off unlock. Gigs with no unlock price are always open. */
   unlockedGigIds: string[];
+  /** Level of each skill by id. A skill not listed is at level 0. */
+  skillLevels: Record<string, number>;
   /**
    * The agents owned, one entry per gig that has any. All agents of a gig
    * work in step on one shared timer.
@@ -45,9 +60,12 @@ export type Action =
   | { type: "startGig"; gigId: string }
   | { type: "tap" }
   | { type: "unlockGig"; gigId: string }
-  | { type: "buyAgent"; gigId: string };
+  | { type: "buyAgent"; gigId: string }
+  | { type: "levelSkill"; skillId: string };
 
 export interface GigView extends GigBalance {
+  /** What one completion pays now, with skill boosts. */
+  payout: number;
   /** True when this is the gig the character is working by hand. */
   working: boolean;
   /** How far along the character's work on this gig is, from 0 to 1. */
@@ -66,15 +84,26 @@ export interface GigView extends GigBalance {
   agentProgress: number;
 }
 
+export interface SkillView extends Omit<SkillBalance, "affects"> {
+  level: number;
+  /** What the next level costs. */
+  nextPrice: number;
+  /** True when the player has enough money for the next level. */
+  canLevel: boolean;
+  /** Each gig this skill affects, with its payout now and after the next level. */
+  affects: { gigId: string; name: string; payout: number; nextPayout: number }[];
+}
+
 export interface GameView {
   money: number;
   gigs: GigView[];
   /** Money per second earned by all agents together. */
   agentIncomePerSecond: number;
+  skills: SkillView[];
 }
 
 export function createGame(): GameState {
-  return { money: 0, currentGig: null, unlockedGigIds: [], agents: [] };
+  return { money: 0, currentGig: null, unlockedGigIds: [], agents: [], skillLevels: {} };
 }
 
 export function applyAction(balance: BalanceTable, state: GameState, action: Action): GameState {
@@ -110,6 +139,17 @@ export function applyAction(balance: BalanceTable, state: GameState, action: Act
           : [...state.agents, { gigId: gig.id, count: 1, elapsedSeconds: 0 }],
       };
     }
+    case "levelSkill": {
+      const skill = balance.skills.find((s) => s.id === action.skillId);
+      if (!skill) return state;
+      const price = skillPrice(state, skill);
+      if (state.money < price) return state;
+      return {
+        ...state,
+        money: state.money - price,
+        skillLevels: { ...state.skillLevels, [skill.id]: skillLevel(state, skill) + 1 },
+      };
+    }
     case "tap":
       // Tapping speeds up only the character's own gig, never the agents.
       return workCurrentGig(balance, state, balance.tapSeconds);
@@ -130,7 +170,7 @@ function workAgents(balance: BalanceTable, state: GameState, seconds: number): G
     if (!gig) return team;
     const total = team.elapsedSeconds + seconds;
     const completions = Math.floor(total / gig.durationSeconds);
-    money += completions * team.count * gig.payout;
+    money += completions * team.count * gigPayout(balance, state, gig);
     return { ...team, elapsedSeconds: total - completions * gig.durationSeconds };
   });
   return { ...state, money, agents };
@@ -145,7 +185,7 @@ function workCurrentGig(balance: BalanceTable, state: GameState, seconds: number
   const completions = Math.floor(total / gig.durationSeconds);
   return {
     ...state,
-    money: state.money + completions * gig.payout,
+    money: state.money + completions * gigPayout(balance, state, gig),
     currentGig: {
       ...state.currentGig,
       elapsedSeconds: total - completions * gig.durationSeconds,
@@ -157,7 +197,7 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
   return {
     money: state.money,
     agentIncomePerSecond: balance.gigs.reduce(
-      (sum, gig) => sum + agentCount(state, gig.id) * (gig.payout / gig.durationSeconds),
+      (sum, gig) => sum + agentCount(state, gig.id) * (gigPayout(balance, state, gig) / gig.durationSeconds),
       0,
     ),
     gigs: balance.gigs.map((gig) => {
@@ -167,6 +207,7 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
       const team = findTeam(state, gig.id);
       return {
         ...gig,
+        payout: gigPayout(balance, state, gig),
         working,
         progress: working ? (state.currentGig?.elapsedSeconds ?? 0) / gig.durationSeconds : 0,
         unlocked,
@@ -177,7 +218,56 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
         agentProgress: (team?.elapsedSeconds ?? 0) / gig.durationSeconds,
       };
     }),
+    skills: balance.skills.map((skill) => {
+      const nextPrice = skillPrice(state, skill);
+      const levelledUp: GameState = {
+        ...state,
+        skillLevels: { ...state.skillLevels, [skill.id]: skillLevel(state, skill) + 1 },
+      };
+      return {
+        id: skill.id,
+        name: skill.name,
+        baseCost: skill.baseCost,
+        costGrowth: skill.costGrowth,
+        payoutBoostPerLevel: skill.payoutBoostPerLevel,
+        level: skillLevel(state, skill),
+        nextPrice,
+        canLevel: state.money >= nextPrice,
+        affects: balance.gigs
+          .filter((gig) => skill.affects.includes(gig.id))
+          .map((gig) => ({
+            gigId: gig.id,
+            name: gig.name,
+            payout: gigPayout(balance, state, gig),
+            nextPayout: gigPayout(balance, levelledUp, gig),
+          })),
+      };
+    }),
   };
+}
+
+/**
+ * What one completion of a gig pays, with every skill boost applied. The one
+ * place a payout is worked out: the character's gigs and agents' gigs both
+ * use it.
+ */
+export function gigPayout(balance: BalanceTable, state: GameState, gig: GigBalance): number {
+  let payout = gig.payout;
+  for (const skill of balance.skills) {
+    if (skill.affects.includes(gig.id)) {
+      payout *= 1 + skillLevel(state, skill) * skill.payoutBoostPerLevel;
+    }
+  }
+  return payout;
+}
+
+function skillLevel(state: GameState, skill: SkillBalance): number {
+  const level = state.skillLevels[skill.id];
+  return typeof level === "number" && Number.isFinite(level) && level > 0 ? level : 0;
+}
+
+function skillPrice(state: GameState, skill: SkillBalance): number {
+  return skill.baseCost * skill.costGrowth ** skillLevel(state, skill);
 }
 
 function findGig(balance: BalanceTable, gigId: string): GigBalance | undefined {
