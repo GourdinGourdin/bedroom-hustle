@@ -4,13 +4,13 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] An agent can be bought only for an unlocked gig
-- [ ] Each gig shows its agent count and the next agent's price, which rises with each purchase
-- [ ] Money rises with no player action once an agent is owned
-- [ ] Tapping does not affect agents
-- [ ] Income per second from agents is displayed and matches what is actually earned
-- [ ] Tests cover agent purchase, rising cost, passive income and the tapping rule through the rules module
+- [x] An agent can be bought only for an unlocked gig
+- [x] Each gig shows its agent count and the next agent's price, which rises with each purchase
+- [x] Money rises with no player action once an agent is owned
+- [x] Tapping does not affect agents
+- [x] Income per second from agents is displayed and matches what is actually earned
+- [x] Tests cover agent purchase, rising cost, passive income and the tapping rule through the rules module

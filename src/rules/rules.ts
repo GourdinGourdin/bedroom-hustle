@@ -10,11 +10,15 @@ export interface GigBalance {
   payout: number;
   /** One-off price to unlock this gig. A gig priced 0 is open from the start. */
   unlockPrice: number;
+  /** Price of the first agent for this gig. */
+  agentBaseCost: number;
 }
 
 export interface BalanceTable {
   /** Seconds of work one tap adds to the character's current gig. */
   tapSeconds: number;
+  /** Each further agent of a gig costs this many times the one before. */
+  agentCostGrowth: number;
   gigs: GigBalance[];
 }
 
@@ -24,12 +28,24 @@ export interface GameState {
   currentGig: { gigId: string; elapsedSeconds: number } | null;
   /** Gigs bought with a one-off unlock. Gigs with no unlock price are always open. */
   unlockedGigIds: string[];
+  /**
+   * The agents owned, one entry per gig that has any. All agents of a gig
+   * work in step on one shared timer.
+   */
+  agents: AgentTeam[];
+}
+
+export interface AgentTeam {
+  gigId: string;
+  count: number;
+  elapsedSeconds: number;
 }
 
 export type Action =
   | { type: "startGig"; gigId: string }
   | { type: "tap" }
-  | { type: "unlockGig"; gigId: string };
+  | { type: "unlockGig"; gigId: string }
+  | { type: "buyAgent"; gigId: string };
 
 export interface GigView extends GigBalance {
   /** True when this is the gig the character is working by hand. */
@@ -40,15 +56,25 @@ export interface GigView extends GigBalance {
   unlocked: boolean;
   /** True when the gig is locked and the player has enough money to unlock it. */
   canUnlock: boolean;
+  /** How many agents repeat this gig. */
+  agentCount: number;
+  /** What the next agent for this gig costs. */
+  agentPrice: number;
+  /** True when the gig is unlocked and the player can afford its next agent. */
+  canBuyAgent: boolean;
+  /** How far along this gig's agents are, from 0 to 1. */
+  agentProgress: number;
 }
 
 export interface GameView {
   money: number;
   gigs: GigView[];
+  /** Money per second earned by all agents together. */
+  agentIncomePerSecond: number;
 }
 
 export function createGame(): GameState {
-  return { money: 0, currentGig: null, unlockedGigIds: [] };
+  return { money: 0, currentGig: null, unlockedGigIds: [], agents: [] };
 }
 
 export function applyAction(balance: BalanceTable, state: GameState, action: Action): GameState {
@@ -70,14 +96,44 @@ export function applyAction(balance: BalanceTable, state: GameState, action: Act
         unlockedGigIds: [...state.unlockedGigIds, gig.id],
       };
     }
+    case "buyAgent": {
+      const gig = findGig(balance, action.gigId);
+      if (!gig || !isUnlocked(state, gig)) return state;
+      const price = agentPrice(balance, state, gig);
+      if (state.money < price) return state;
+      const team = findTeam(state, gig.id);
+      return {
+        ...state,
+        money: state.money - price,
+        agents: team
+          ? state.agents.map((t) => (t === team ? { ...t, count: t.count + 1 } : t))
+          : [...state.agents, { gigId: gig.id, count: 1, elapsedSeconds: 0 }],
+      };
+    }
     case "tap":
+      // Tapping speeds up only the character's own gig, never the agents.
       return workCurrentGig(balance, state, balance.tapSeconds);
   }
 }
 
 export function advance(balance: BalanceTable, state: GameState, seconds: number): GameState {
   if (!(seconds > 0)) return state;
-  return workCurrentGig(balance, state, seconds);
+  return workAgents(balance, workCurrentGig(balance, state, seconds), seconds);
+}
+
+/** Adds seconds of work to every agent, paying each agent for each completion. */
+function workAgents(balance: BalanceTable, state: GameState, seconds: number): GameState {
+  if (state.agents.length === 0) return state;
+  let money = state.money;
+  const agents = state.agents.map((team) => {
+    const gig = findGig(balance, team.gigId);
+    if (!gig) return team;
+    const total = team.elapsedSeconds + seconds;
+    const completions = Math.floor(total / gig.durationSeconds);
+    money += completions * team.count * gig.payout;
+    return { ...team, elapsedSeconds: total - completions * gig.durationSeconds };
+  });
+  return { ...state, money, agents };
 }
 
 /** Adds seconds of work to the character's gig, paying out each completion. */
@@ -100,15 +156,25 @@ function workCurrentGig(balance: BalanceTable, state: GameState, seconds: number
 export function readGame(balance: BalanceTable, state: GameState): GameView {
   return {
     money: state.money,
+    agentIncomePerSecond: balance.gigs.reduce(
+      (sum, gig) => sum + agentCount(state, gig.id) * (gig.payout / gig.durationSeconds),
+      0,
+    ),
     gigs: balance.gigs.map((gig) => {
       const working = state.currentGig?.gigId === gig.id;
       const unlocked = isUnlocked(state, gig);
+      const price = agentPrice(balance, state, gig);
+      const team = findTeam(state, gig.id);
       return {
         ...gig,
         working,
         progress: working ? (state.currentGig?.elapsedSeconds ?? 0) / gig.durationSeconds : 0,
         unlocked,
         canUnlock: !unlocked && state.money >= gig.unlockPrice,
+        agentCount: team?.count ?? 0,
+        agentPrice: price,
+        canBuyAgent: unlocked && state.money >= price,
+        agentProgress: (team?.elapsedSeconds ?? 0) / gig.durationSeconds,
       };
     }),
   };
@@ -116,6 +182,19 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
 
 function findGig(balance: BalanceTable, gigId: string): GigBalance | undefined {
   return balance.gigs.find((gig) => gig.id === gigId);
+}
+
+function findTeam(state: GameState, gigId: string): AgentTeam | undefined {
+  return state.agents.find((team) => team.gigId === gigId);
+}
+
+function agentCount(state: GameState, gigId: string): number {
+  return findTeam(state, gigId)?.count ?? 0;
+}
+
+/** The next agent of a gig costs more than the last, rounded up to whole money. */
+function agentPrice(balance: BalanceTable, state: GameState, gig: GigBalance): number {
+  return Math.ceil(gig.agentBaseCost * balance.agentCostGrowth ** agentCount(state, gig.id));
 }
 
 function isUnlocked(state: GameState, gig: GigBalance): boolean {

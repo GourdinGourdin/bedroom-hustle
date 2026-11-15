@@ -6,11 +6,12 @@ import type { BalanceTable } from "./rules";
  */
 export const balance: BalanceTable = {
   tapSeconds: 0.5,
+  agentCostGrowth: 1.15,
   gigs: [
-    { id: "blog", name: "Write a blog post", unlockPrice: 0, durationSeconds: 2, payout: 1 },
-    { id: "logo", name: "Generate a logo", unlockPrice: 60, durationSeconds: 5, payout: 8 },
-    { id: "chatbot", name: "Build a chatbot for a local shop", unlockPrice: 600, durationSeconds: 10, payout: 50 },
-    { id: "spreadsheet", name: "Automate a client's spreadsheet", unlockPrice: 6000, durationSeconds: 20, payout: 350 },
-    { id: "wrapper", name: 'Ship a "wrapper" app', unlockPrice: 60000, durationSeconds: 40, payout: 2500 },
+    { id: "blog", name: "Write a blog post", unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 10 },
+    { id: "logo", name: "Generate a logo", unlockPrice: 60, durationSeconds: 5, payout: 8, agentBaseCost: 80 },
+    { id: "chatbot", name: "Build a chatbot for a local shop", unlockPrice: 600, durationSeconds: 10, payout: 50, agentBaseCost: 700 },
+    { id: "spreadsheet", name: "Automate a client's spreadsheet", unlockPrice: 6000, durationSeconds: 20, payout: 350, agentBaseCost: 7000 },
+    { id: "wrapper", name: 'Ship a "wrapper" app', unlockPrice: 60000, durationSeconds: 40, payout: 2500, agentBaseCost: 70000 },
   ],
 };
