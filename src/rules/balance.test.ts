@@ -45,4 +45,8 @@ describe("the bedroom balance table", () => {
     items.slice(1).forEach((item, i) => expect(item.price).toBeGreaterThan(items[i]!.price));
     expect(items.at(-1)?.name).toBe("Rent a co-working desk");
   });
+
+  it("caps offline earnings at two hours", () => {
+    expect(balance.offlineCapSeconds).toBe(2 * 60 * 60);
+  });
 });

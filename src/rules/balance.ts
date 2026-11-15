@@ -7,6 +7,7 @@ import type { BalanceTable } from "./rules";
 export const balance: BalanceTable = {
   tapSeconds: 0.5,
   agentCostGrowth: 1.15,
+  offlineCapSeconds: 2 * 60 * 60,
   gigs: [
     { id: "blog", name: "Write a blog post", unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 10 },
     { id: "logo", name: "Generate a logo", unlockPrice: 60, durationSeconds: 5, payout: 8, agentBaseCost: 80 },

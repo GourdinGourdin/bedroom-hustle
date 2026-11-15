@@ -4,9 +4,10 @@ import { formatDuration, formatIncome, formatMoney, formatPayout } from "./forma
 import { formatPlayTime } from "./formatPlayTime";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
+import type { AwaySummary } from "./useGame";
 
 export function App() {
-  const { view, act, reset } = useGame();
+  const { view, act, reset, away, dismissAway } = useGame();
   const current = view.gigs.find((gig) => gig.working);
 
   return (
@@ -92,6 +93,8 @@ export function App() {
       {view.showEndScreen && (
         <EndScreen stats={view.stats} onDismiss={() => act({ type: "dismissEndScreen" })} />
       )}
+
+      {away && <WhileYouWereAway away={away} onDismiss={dismissAway} />}
     </div>
   );
 }
@@ -274,6 +277,31 @@ function EndScreen({ stats, onDismiss }: { stats: GameStats; onDismiss: () => vo
         </dl>
         <button type="button" className="end-button" onClick={onDismiss} autoFocus>
           Keep playing
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What the agents earned while the player was away. */
+function WhileYouWereAway({ away, onDismiss }: { away: AwaySummary; onDismiss: () => void }) {
+  return (
+    <div className="away-backdrop" onClick={onDismiss}>
+      <div
+        className="away"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="away-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="away-title" className="away-title">While you were away</h2>
+        <p className="away-time">You were gone {formatPlayTime(away.seconds)}.</p>
+        <p className="away-earned">
+          Your agents earned <span className="away-money">{formatMoney(away.moneyEarned)}</span>
+        </p>
+        {away.capped && <p className="away-note">Agents only work 2 hours without you.</p>}
+        <button type="button" className="away-button" autoFocus onClick={onDismiss}>
+          Back to work
         </button>
       </div>
     </div>

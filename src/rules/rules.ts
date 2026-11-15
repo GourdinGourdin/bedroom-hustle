@@ -48,6 +48,8 @@ export interface BalanceTable {
   tapSeconds: number;
   /** Each further agent of a gig costs this many times the one before. */
   agentCostGrowth: number;
+  /** The most time away that offline earnings pay for. */
+  offlineCapSeconds: number;
   gigs: GigBalance[];
   skills: SkillBalance[];
   /** The equipment ladder, in the order it must be bought. */
@@ -290,6 +292,17 @@ function earn(state: GameState, completions: number, payout: number): GameState 
     moneyEarned: state.moneyEarned + amount,
     gigsCompleted: state.gigsCompleted + completions,
   };
+}
+
+/**
+ * Credits the time the player was away (game closed or tab hidden). Only
+ * agents work while the player is away, and only up to the offline cap; the
+ * character's own gig stays where it was left.
+ */
+export function advanceAway(balance: BalanceTable, state: GameState, secondsAway: number): GameState {
+  const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
+  if (!(seconds > 0)) return state;
+  return workAgents(balance, state, seconds);
 }
 
 /** Adds seconds of work to every agent, paying each agent for each completion. */
