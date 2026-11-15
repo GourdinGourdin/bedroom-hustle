@@ -4,12 +4,12 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] Lifestyle items can only be bought in order, and each owned item is visible in the scene
-- [ ] Buying the last item shows the end screen once
-- [ ] The end screen shows time played, total money earned, gigs completed and agents owned
-- [ ] Dismissing the end screen returns to the game with nothing lost
-- [ ] Tests cover lifestyle order, stage completion and the stats through the rules module
+- [x] Lifestyle items can only be bought in order, and each owned item is visible in the scene
+- [x] Buying the last item shows the end screen once
+- [x] The end screen shows time played, total money earned, gigs completed and agents owned
+- [x] Dismissing the end screen returns to the game with nothing lost
+- [x] Tests cover lifestyle order, stage completion and the stats through the rules module

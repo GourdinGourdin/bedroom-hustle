@@ -342,3 +342,102 @@ body {
 .skill-effect .gig-payout {
   font-size: 13px;
 }
+
+/* Lifestyle */
+
+.lifestyle[data-owned="true"] {
+  opacity: 0.75;
+}
+
+.lifestyle[data-owned="true"]:disabled {
+  cursor: default;
+}
+
+.lifestyle-owned {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lifestyle-done {
+  margin: 12px 0 0;
+  color: var(--accent);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* End screen */
+
+.end-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(5 4 10 / 0.75);
+}
+
+.end {
+  width: 100%;
+  max-width: 400px;
+  padding: 24px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  text-align: center;
+}
+
+.end-title {
+  margin: 0 0 8px;
+  color: var(--money);
+  font-size: 22px;
+}
+
+.end-text {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.end-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.end-stats div {
+  padding: 12px 8px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.end-stats dt {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.end-stats dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-button {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #0c0b14;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}

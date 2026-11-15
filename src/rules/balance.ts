@@ -19,4 +19,11 @@ export const balance: BalanceTable = {
     { id: "coding", name: "Coding", baseCost: 400, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["chatbot", "spreadsheet", "wrapper"] },
     { id: "sales", name: "Sales", baseCost: 150, costGrowth: 1.15, payoutBoostPerLevel: 0.02, affects: ["blog", "logo", "chatbot", "spreadsheet", "wrapper"] },
   ],
+  lifestyle: [
+    { id: "chair", name: "Ergonomic chair", price: 100 },
+    { id: "coffee", name: "Coffee machine", price: 1500 },
+    { id: "standing-desk", name: "Standing desk", price: 20000 },
+    { id: "plant", name: "A plant that is still alive", price: 250000 },
+    { id: "coworking", name: "Rent a co-working desk", price: 1000000 },
+  ],
 };
