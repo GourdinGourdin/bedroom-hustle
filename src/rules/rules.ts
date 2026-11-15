@@ -31,6 +31,8 @@ export interface BalanceTable {
   tapSeconds: number;
   /** Each further agent of a gig costs this many times the one before. */
   agentCostGrowth: number;
+  /** The most time away that offline earnings pay for. */
+  offlineCapSeconds: number;
   gigs: GigBalance[];
   skills: SkillBalance[];
 }
@@ -159,6 +161,17 @@ export function applyAction(balance: BalanceTable, state: GameState, action: Act
 export function advance(balance: BalanceTable, state: GameState, seconds: number): GameState {
   if (!(seconds > 0)) return state;
   return workAgents(balance, workCurrentGig(balance, state, seconds), seconds);
+}
+
+/**
+ * Credits the time the player was away (game closed or tab hidden). Only
+ * agents work while the player is away, and only up to the offline cap; the
+ * character's own gig stays where it was left.
+ */
+export function advanceAway(balance: BalanceTable, state: GameState, secondsAway: number): GameState {
+  const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
+  if (!(seconds > 0)) return state;
+  return workAgents(balance, state, seconds);
 }
 
 /** Adds seconds of work to every agent, paying each agent for each completion. */

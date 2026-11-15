@@ -342,3 +342,64 @@ body {
 .skill-effect .gig-payout {
   font-size: 13px;
 }
+
+.away-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 5, 12, 0.72);
+}
+
+.away {
+  width: 100%;
+  max-width: 360px;
+  padding: 24px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  text-align: center;
+}
+
+.away-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.away-time,
+.away-earned,
+.away-note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.away-money {
+  display: block;
+  margin-top: 4px;
+  color: var(--money);
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.away-note {
+  font-size: 13px;
+}
+
+.away-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}

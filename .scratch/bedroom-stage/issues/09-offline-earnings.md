@@ -4,13 +4,13 @@
 
 **Blocked by:** 04, 08
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/bedroom-stage/spec.md`
 
-- [ ] Returning after time away credits agent income for the elapsed time
-- [ ] Time away beyond two hours earns nothing extra
-- [ ] The character's own gig is where it was left
-- [ ] A hidden tab is treated exactly like a closed game
-- [ ] The summary shows time away and money earned, and is skipped when nothing was earned
-- [ ] Tests cover the cap and the agents-only rule through the rules module
+- [x] Returning after time away credits agent income for the elapsed time
+- [x] Time away beyond two hours earns nothing extra
+- [x] The character's own gig is where it was left
+- [x] A hidden tab is treated exactly like a closed game
+- [x] The summary shows time away and money earned, and is skipped when nothing was earned
+- [x] Tests cover the cap and the agents-only rule through the rules module

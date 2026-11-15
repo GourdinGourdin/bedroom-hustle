@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { GigView, SkillView } from "../rules/rules";
+import { formatDuration } from "./formatDuration";
 import { formatIncome, formatMoney, formatPayout } from "./formatMoney";
 import { Scene } from "./Scene";
 import { useGame } from "./useGame";
+import type { AwaySummary } from "./useGame";
 
 export function App() {
-  const { view, act, reset } = useGame();
+  const { view, act, reset, away, dismissAway } = useGame();
   const current = view.gigs.find((gig) => gig.working);
 
   return (
@@ -60,6 +62,8 @@ export function App() {
         ))}
         <ResetSave onReset={reset} />
       </main>
+
+      {away && <WhileYouWereAway away={away} onDismiss={dismissAway} />}
     </div>
   );
 }
@@ -161,6 +165,31 @@ function SkillCard({ skill, onPress }: { skill: SkillView; onPress: () => void }
         ))}
       </span>
     </button>
+  );
+}
+
+/** What the agents earned while the player was away. */
+function WhileYouWereAway({ away, onDismiss }: { away: AwaySummary; onDismiss: () => void }) {
+  return (
+    <div className="away-backdrop" onClick={onDismiss}>
+      <div
+        className="away"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="away-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="away-title" className="away-title">While you were away</h2>
+        <p className="away-time">You were gone {formatDuration(away.seconds)}.</p>
+        <p className="away-earned">
+          Your agents earned <span className="away-money">{formatMoney(away.moneyEarned)}</span>
+        </p>
+        {away.capped && <p className="away-note">Agents only work 2 hours without you.</p>}
+        <button type="button" className="away-button" autoFocus onClick={onDismiss}>
+          Back to work
+        </button>
+      </div>
+    </div>
   );
 }
 

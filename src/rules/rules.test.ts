@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { advance, applyAction, createGame, loadGame, readGame, saveGame } from "./rules";
+import { advance, advanceAway, applyAction, createGame, loadGame, readGame, saveGame } from "./rules";
 import type { BalanceTable } from "./rules";
 
 // A small fixed balance table with round numbers, independent of the real economy.
 const balance: BalanceTable = {
   tapSeconds: 1,
   agentCostGrowth: 1.5,
+  offlineCapSeconds: 100,
   gigs: [
     { id: "post", name: "Test post", unlockPrice: 0, durationSeconds: 10, payout: 5, agentBaseCost: 10 },
     { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50, agentBaseCost: 40 },
@@ -531,5 +532,54 @@ describe("skills", () => {
     const game = loadGame(JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(10);
     expect(readGame(balance, game).skills.every((s) => s.level === 0)).toBe(true);
+  });
+});
+
+describe("offline earnings", () => {
+  /** A game with one post agent, working the post gig by hand 4 seconds in. */
+  const awayGame = () => {
+    let game = applyAction(balance, { ...createGame(), money: 10 }, { type: "buyAgent", gigId: "post" });
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    return advance(balance, game, 4);
+  };
+
+  it("pays agents for the time away", () => {
+    const game = advanceAway(balance, awayGame(), 50);
+    // 4s + 50s of agent work: five completions of the post gig.
+    expect(readGame(balance, game).money).toBe(25);
+  });
+
+  it("pays nothing extra beyond the offline cap", () => {
+    const atCap = readGame(balance, advanceAway(balance, awayGame(), 100)).money;
+    const beyond = readGame(balance, advanceAway(balance, awayGame(), 100_000)).money;
+    expect(atCap).toBe(50);
+    expect(beyond).toBe(atCap);
+  });
+
+  it("leaves the character's own gig where it was left", () => {
+    const before = readGame(balance, awayGame()).gigs[0]!;
+    const after = readGame(balance, advanceAway(balance, awayGame(), 56)).gigs[0]!;
+    expect(after.working).toBe(true);
+    expect(after.progress).toBe(before.progress);
+  });
+
+  it("earns nothing without agents, even with a gig in progress", () => {
+    const game = advanceAway(balance, advance(balance, started(), 4), 100);
+    expect(readGame(balance, game).money).toBe(0);
+    expect(readGame(balance, game).gigs[0]?.progress).toBe(0.4);
+  });
+
+  it("applies skill boosts to what agents earn while away", () => {
+    let game = applyAction(balance, { ...createGame(), money: 20 }, { type: "levelSkill", skillId: "words" });
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+    game = advanceAway(balance, game, 20);
+    // Two completions at 5 * 1.5 each.
+    expect(readGame(balance, game).money).toBe(15);
+  });
+
+  it("ignores no time or negative time away", () => {
+    const game = awayGame();
+    expect(advanceAway(balance, game, 0)).toBe(game);
+    expect(advanceAway(balance, game, -30)).toBe(game);
   });
 });

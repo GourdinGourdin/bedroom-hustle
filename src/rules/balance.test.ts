@@ -27,4 +27,8 @@ describe("the bedroom balance table", () => {
     expect(byId.sales!.payoutBoostPerLevel).toBeLessThan(byId.prompting!.payoutBoostPerLevel);
     balance.skills.forEach((skill) => expect(skill.costGrowth).toBeGreaterThan(1));
   });
+
+  it("caps offline earnings at two hours", () => {
+    expect(balance.offlineCapSeconds).toBe(2 * 60 * 60);
+  });
 });
