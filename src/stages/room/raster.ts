@@ -8,8 +8,8 @@ import type { PaletteKey, PixelSprite } from "../../art";
  *
  * Geometry is isometric in whole "units" (10 units to a metre): u runs
  * down-right along the right-hand wall, v runs down-left along the left-hand
- * wall, z is height. One unit is 2 art pixels across and 1 down, so every
- * edge is a clean 2:1 pixel staircase.
+ * wall, z is height. One unit is `2k` art pixels across and `k` down (`k` is
+ * the projection's scale), so every edge is a clean 2:1 pixel staircase.
  */
 
 const KEYS = Object.keys(PALETTE) as PaletteKey[];
@@ -80,11 +80,13 @@ export interface Point {
 export interface Projection {
   ox: number;
   oy: number;
+  /** Art pixels per unit, vertically (twice that across). */
+  k: number;
   at(u: number, v: number, z?: number): Point;
 }
 
-export function projection(ox: number, oy: number): Projection {
-  return { ox, oy, at: (u, v, z = 0) => ({ x: ox + 2 * (u - v), y: oy + u + v - z }) };
+export function projection(ox: number, oy: number, k = 1): Projection {
+  return { ox, oy, k, at: (u, v, z = 0) => ({ x: ox + 2 * k * (u - v), y: oy + k * (u + v - z) }) };
 }
 
 /** True when the pixel's centre lies inside the convex polygon (any winding). */
@@ -125,19 +127,19 @@ export function forEachPixel(points: readonly Point[], paint: (x: number, y: num
 export const planes = {
   /** On a horizontal surface at height z: (u, v). */
   floor(p: Projection, x: number, y: number, z = 0) {
-    const X = x + 0.5 - p.ox;
-    const Y = y + 0.5 - p.oy + z;
+    const X = (x + 0.5 - p.ox) / p.k;
+    const Y = (y + 0.5 - p.oy) / p.k + z;
     return { u: (Y + X / 2) / 2, v: (Y - X / 2) / 2 };
   },
   /** On a surface facing +v (down-left on screen) at v: (u, z). */
   faceV(p: Projection, x: number, y: number, v: number) {
-    const u = (x + 0.5 - p.ox) / 2 + v;
-    return { u, z: u + v - (y + 0.5 - p.oy) };
+    const u = (x + 0.5 - p.ox) / p.k / 2 + v;
+    return { u, z: u + v - (y + 0.5 - p.oy) / p.k };
   },
   /** On a surface facing +u (down-right on screen) at u: (v, z). */
   faceU(p: Projection, x: number, y: number, u: number) {
-    const v = u - (x + 0.5 - p.ox) / 2;
-    return { v, z: u + v - (y + 0.5 - p.oy) };
+    const v = u - (x + 0.5 - p.ox) / p.k / 2;
+    return { v, z: u + v - (y + 0.5 - p.oy) / p.k };
   },
 };
 
@@ -242,7 +244,7 @@ export function material(
  * Paints an image onto a wall, sheared to lie flat on it: `wall` "u" is the
  * right-hand wall (plane v = at), "v" the left-hand wall (plane u = at).
  * `from` is where the image's left column starts along the wall, `zTop` the
- * height of its top row. Each image column is one pixel across.
+ * height of its top row. Each image pixel is one art pixel.
  */
 export function drawOnWall(
   bmp: Bitmap,
@@ -256,12 +258,12 @@ export function drawOnWall(
   const width = sprite.rows.reduce((max, row) => Math.max(max, row.length), 0);
   const height = sprite.rows.length;
   // Screen columns covered, left to right.
-  const xStart = wall === "u" ? p.ox + 2 * (from - plane) : p.ox + 2 * (plane - from) - width;
+  const xStart = wall === "u" ? p.ox + 2 * p.k * (from - plane) : p.ox + 2 * p.k * (plane - from) - width;
   for (let col = 0; col < width; col++) {
     const x = xStart + col;
     for (let y = 0; y < bmp.height; y++) {
       const c = wall === "u" ? planes.faceV(p, x, y, plane) : planes.faceU(p, x, y, plane);
-      const row = Math.floor(zTop - c.z);
+      const row = Math.floor((zTop - c.z) * p.k);
       if (row < 0 || row >= height) continue;
       bmp.set(x, y, legendKey(sprite, sprite.rows[row]![col] ?? "."));
     }
