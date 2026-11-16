@@ -43,7 +43,6 @@ export function TopBar({ view, stage, onReset }: { view: GameView; stage: StageD
           <span className="hud-income" title={incomeTitle(view)}>
             <PixelIcon sprite={INCOME_ICON} scale={1} />
             {formatIncome(view.incomePerSecond)}
-            {view.passiveIncomePerSecond > 0 && <span className="hud-passive">incl. {formatIncome(view.passiveIncomePerSecond)} passive</span>}
           </span>
         </span>
       </div>
@@ -67,10 +66,7 @@ export function TopBar({ view, stage, onReset }: { view: GameView; stage: StageD
 }
 
 function incomeTitle(view: GameView): string {
-  const automation = `${view.stage.labels.automation}: ${formatIncome(view.agentIncomePerSecond)}`;
-  return view.passiveIncomePerSecond > 0
-    ? `${automation}\nFinished stages: ${formatIncome(view.passiveIncomePerSecond)}`
-    : automation;
+  return `${view.stage.labels.automation}: ${formatIncome(view.agentIncomePerSecond)}`;
 }
 
 /** The money figure, which bumps briefly when it goes up and dips when it goes down. */

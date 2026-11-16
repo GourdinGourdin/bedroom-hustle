@@ -129,8 +129,6 @@ export interface GameState {
   /** Index of the stage being played in the game balance's list. */
   stageIndex: number;
   stage: StageState;
-  /** Money per second paid by the stages already finished. */
-  passiveIncomePerSecond: number;
   /** True once the last stage's goal is bought. Play continues afterwards. */
   gameComplete: boolean;
   /** True from completing the game until the player dismisses the end screen. */
@@ -138,7 +136,7 @@ export interface GameState {
   /** Seconds of play fed to the game through `advance`. */
   playedSeconds: number;
   /**
-   * All money ever earned from gigs, agents and passive income. Spending does
+   * All money ever earned from gigs and agents. Spending does
    * not lower it; the casino does not count.
    */
   moneyEarned: number;
@@ -271,9 +269,7 @@ export interface GameView {
   currentGig: GigView | null;
   /** Money per second earned by this stage's agents together. */
   agentIncomePerSecond: number;
-  /** Money per second paid by the stages already finished. */
-  passiveIncomePerSecond: number;
-  /** Agent income plus passive income: all money earned per second without a hand on it. */
+  /** All money earned per second without a hand on it: the stage's automation. */
   incomePerSecond: number;
   skills: SkillView[];
   /** The equipment ladder in order, with what is owned and what is next. */
@@ -299,7 +295,6 @@ export function createGame(): GameState {
     money: 0,
     stageIndex: 0,
     stage: createStageState(),
-    passiveIncomePerSecond: 0,
     gameComplete: false,
     endScreenPending: false,
     playedSeconds: 0,
@@ -393,9 +388,9 @@ export function applyAction(balance: GameBalance, state: GameState, action: Acti
 
 /**
  * Buys the next lifestyle item. The last one is the stage goal: on a stage
- * with a next stage it moves the player there, keeping the money left and
- * adding this stage's agent income to passive income; on the last stage it
- * completes the game.
+ * with a next stage it moves the player there with nothing, not even money
+ * left over (every stage starts from zero); on the last stage it completes
+ * the game.
  */
 function buyLifestyle(balance: GameBalance, state: GameState, itemId: string): GameState {
   const stage = currentStage(balance, state);
@@ -409,9 +404,9 @@ function buyLifestyle(balance: GameBalance, state: GameState, itemId: string): G
   if (hasNextStage) {
     return {
       ...paid,
+      money: 0,
       stageIndex: state.stageIndex + 1,
       stage: createStageState(),
-      passiveIncomePerSecond: state.passiveIncomePerSecond + agentIncome(stage, state.stage),
     };
   }
   if (state.gameComplete) return paid;
@@ -421,19 +416,19 @@ function buyLifestyle(balance: GameBalance, state: GameState, itemId: string): G
 export function advance(balance: GameBalance, state: GameState, seconds: number): GameState {
   if (!(seconds > 0)) return state;
   const stage = currentStage(balance, state);
-  const worked = payPassive(workAgents(stage, workCurrentGig(stage, state, seconds), seconds), seconds);
+  const worked = workAgents(stage, workCurrentGig(stage, state, seconds), seconds);
   return { ...worked, playedSeconds: worked.playedSeconds + seconds };
 }
 
 /**
  * Credits the time the player was away (game closed or tab hidden). Only
- * agents and passive income work while the player is away, and only up to
+ * agents work while the player is away, and only up to
  * the offline cap; the character's own gig stays where it was left.
  */
 export function advanceAway(balance: GameBalance, state: GameState, secondsAway: number): GameState {
   const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
   if (!(seconds > 0)) return state;
-  return payPassive(workAgents(currentStage(balance, state), state, seconds), seconds);
+  return workAgents(currentStage(balance, state), state, seconds);
 }
 
 /**
@@ -449,13 +444,6 @@ function earn(state: GameState, completions: number, payout: number): GameState 
     moneyEarned: state.moneyEarned + amount,
     gigsCompleted: state.gigsCompleted + completions,
   };
-}
-
-/** Pays the passive income of finished stages for some seconds. */
-function payPassive(state: GameState, seconds: number): GameState {
-  const amount = state.passiveIncomePerSecond * seconds;
-  if (!(amount > 0)) return state;
-  return { ...state, money: state.money + amount, moneyEarned: state.moneyEarned + amount };
 }
 
 /** Adds seconds of work to every agent, paying each agent for each completion. */
@@ -562,8 +550,7 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
     gigs,
     currentGig: gigs.find((gig) => gig.working) ?? null,
     agentIncomePerSecond,
-    passiveIncomePerSecond: state.passiveIncomePerSecond,
-    incomePerSecond: agentIncomePerSecond + state.passiveIncomePerSecond,
+    incomePerSecond: agentIncomePerSecond,
     equipment: stage.equipment.map((item) => {
       const next = nextEquipment(stage, own)?.id === item.id;
       return {
@@ -685,8 +672,10 @@ function isUnlocked(own: StageState, gig: GigBalance): boolean {
  * that lacks it gets the new-game value.
  *
  * Version 2: the game became a list of stages (version one was one bedroom).
+ * Version 3: stages start from zero; passive income from finished stages is
+ * gone and every stage was rebalanced, so a version-2 save starts again.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Marks a part of the save shape that may also be `null`. */
 class Nullable {

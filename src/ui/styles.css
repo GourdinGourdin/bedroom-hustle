@@ -241,11 +241,6 @@ button {
   text-overflow: ellipsis;
 }
 
-.hud-passive {
-  margin-left: var(--s1);
-  color: var(--text-dim);
-}
-
 .hud-goal {
   flex: 1 1 340px;
 }
@@ -336,7 +331,6 @@ button {
   .hud-emblem,
   .hud-pips,
   .hud-goal-name,
-  .hud-passive,
   .hud-flag {
     display: none;
   }
@@ -539,11 +533,6 @@ button {
   margin: 0 0 var(--s3);
   font-size: var(--text-sm);
   color: var(--text-dim);
-}
-
-.side-note-passive {
-  margin-top: var(--s3);
-  color: var(--income);
 }
 
 /* One row: icon slot, text, action. */
@@ -1048,13 +1037,6 @@ button {
   margin: 4px 0 0;
   font-family: var(--font-num);
   font-size: var(--num-md);
-}
-
-.transition-carry small {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--text-dim);
 }
 
 .transition[data-reduced] .transition-blind,
