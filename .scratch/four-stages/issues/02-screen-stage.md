@@ -4,15 +4,15 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/four-stages/spec.md`
 
-- [ ] The view reads as a computer desktop: wallpaper, taskbar, icons, at least the Claude window
-- [ ] The Claude window shows the current gig as a typed prompt and an answer that fills in with gig progress, and resets on completion
-- [ ] Tapping or clicking the Claude window speeds up the current gig
-- [ ] A Casino desktop icon opens and closes the casino window; gigs keep running while it is open
-- [ ] Automation, equipment and lifestyle purchases are visible on the desktop (for example new icons, widgets, wallpaper, window chrome)
-- [ ] The stage's balance table has five gigs, automation, skills, an equipment ladder and a lifestyle ladder ending in "Set up a real desk", all with labels and icons
-- [ ] The view is crisp pixel art at wide and narrow widths, checked in the browser
-- [ ] Only the Screen stage's folder is changed, apart from any small shared change listed in the report
+- [x] The view reads as a computer desktop: wallpaper, taskbar, icons, at least the Claude window
+- [x] The Claude window shows the current gig as a typed prompt and an answer that fills in with gig progress, and resets on completion
+- [x] Tapping or clicking the Claude window speeds up the current gig
+- [x] A Casino desktop icon opens and closes the casino window; gigs keep running while it is open
+- [x] Automation, equipment and lifestyle purchases are visible on the desktop (for example new icons, widgets, wallpaper, window chrome)
+- [x] The stage's balance table has five gigs, automation, skills, an equipment ladder and a lifestyle ladder ending in "Set up a real desk", all with labels and icons
+- [x] The view is crisp pixel art at wide and narrow widths, checked in the browser
+- [x] Only the Screen stage's folder is changed, apart from any small shared change listed in the report
