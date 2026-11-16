@@ -506,14 +506,30 @@
 
 /* --- Casino window --------------------------------------------------------- */
 
+/*
+ * The casino window may cover the dock, so it gets the desktop's whole height
+ * down to the taskbar. When the table is taller than that, the window's body
+ * scrolls and its title bar and frame stay in view.
+ */
 .screen-casino {
   position: absolute;
   z-index: 2;
-  top: var(--s5);
+  top: var(--s2);
   left: var(--s6);
-  width: min(400px, calc(100% - var(--s4)));
-  max-height: calc(100% - var(--s5));
-  overflow: auto;
+  width: min(440px, calc(100% - var(--s4)));
+  max-height: calc(100% + var(--dock-h));
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-casino > .window {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.screen-casino .window-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .screen-main[data-front="casino"] .screen-casino {

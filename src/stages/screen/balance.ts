@@ -11,7 +11,7 @@ import type { StageBalance } from "../../rules/rules";
  *   stage goal "Set up a real desk".
  *
  * Every item here has something on the desktop that shows it (see View.tsx).
- * Numbers are sensible first guesses; the balance ticket tunes the pacing.
+ * Tuned with the other stages by prototype/economy/play-game.ts (ticket 07).
  */
 export const balance: StageBalance = {
   id: "screen",
@@ -31,28 +31,28 @@ export const balance: StageBalance = {
   tapSeconds: 0.5,
   agentCostGrowth: 1.15,
   gigs: [
-    { id: "pdf", name: "Summarise a PDF nobody read", unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 12 },
-    { id: "email", name: "Rewrite an email to sound busy", unlockPrice: 40, durationSeconds: 4, payout: 5, agentBaseCost: 60 },
-    { id: "formula", name: "Fix a spreadsheet formula", unlockPrice: 250, durationSeconds: 8, payout: 22, agentBaseCost: 300 },
-    { id: "products", name: "Write product descriptions", unlockPrice: 1200, durationSeconds: 15, payout: 90, agentBaseCost: 1500 },
-    { id: "landing", name: "Build a landing page", unlockPrice: 5000, durationSeconds: 30, payout: 400, agentBaseCost: 6000 },
+    { id: "pdf", name: "Summarise a PDF nobody read", unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 18 },
+    { id: "email", name: "Rewrite an email to sound busy", unlockPrice: 60, durationSeconds: 4, payout: 5, agentBaseCost: 90 },
+    { id: "formula", name: "Fix a formula, bill an hour", unlockPrice: 380, durationSeconds: 8, payout: 22, agentBaseCost: 450 },
+    { id: "products", name: 'Write 200 product blurbs that say "elevate"', unlockPrice: 1200, durationSeconds: 14, payout: 80, agentBaseCost: 1400 },
+    { id: "landing", name: "Build a landing page with a waitlist", unlockPrice: 1800, durationSeconds: 18, payout: 160, agentBaseCost: 2000 },
   ],
   skills: [
-    { id: "prompt-course", name: "Free prompting course", baseCost: 20, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["pdf", "email"] },
-    { id: "hustle-course", name: "Hustle masterclass", baseCost: 100, costGrowth: 1.15, payoutBoostPerLevel: 0.02, affects: ["pdf", "email", "formula", "products", "landing"] },
-    { id: "excel-course", name: "Spreadsheet bootcamp", baseCost: 200, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["formula", "products", "landing"] },
+    { id: "prompt-course", name: "Free prompting course (upsell inside)", baseCost: 30, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["pdf", "email"] },
+    { id: "hustle-course", name: "Hustle masterclass from a guy with a Lambo", baseCost: 150, costGrowth: 1.15, payoutBoostPerLevel: 0.02, affects: ["pdf", "email", "formula", "products", "landing"] },
+    { id: "excel-course", name: "Spreadsheet bootcamp, certificate included", baseCost: 300, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["formula", "products", "landing"] },
   ],
   equipment: [
-    { id: "adblock", name: "An ad blocker", price: 80, speedMultiplier: 1.25 },
-    { id: "wifi", name: "Wi-Fi that reaches the bed", price: 600, speedMultiplier: 1.5 },
-    { id: "editor", name: "A proper code editor", price: 1800, speedMultiplier: 1.75 },
-    { id: "pro-plan", name: "The paid plan", price: 4500, speedMultiplier: 2.25 },
+    { id: "adblock", name: "Ad blocker (blocks the courses too)", price: 120, speedMultiplier: 1.25 },
+    { id: "wifi", name: "Wi-Fi that reaches the bed", price: 900, speedMultiplier: 1.5 },
+    { id: "editor", name: "Code editor with a dark theme", price: 2700, speedMultiplier: 1.75 },
+    { id: "pro-plan", name: "The paid plan (the good model)", price: 3800, speedMultiplier: 2.25 },
   ],
   lifestyle: [
-    { id: "wallpaper", name: "A wallpaper that isn't the default", price: 25 },
-    { id: "mug", name: 'A mug that says "CEO"', price: 150 },
-    { id: "headphones", name: "Noise-cancelling headphones", price: 800 },
-    { id: "ring-light", name: "A ring light for calls", price: 3500 },
-    { id: "real-desk", name: "Set up a real desk", price: 12000 },
+    { id: "wallpaper", name: "Wallpaper that isn't the default", price: 38 },
+    { id: "mug", name: 'Mug that says "CEO"', price: 220 },
+    { id: "headphones", name: "Headphones that cancel the flatmates", price: 1200 },
+    { id: "ring-light", name: "Ring light for client calls", price: 5000 },
+    { id: "real-desk", name: "Set up a real desk", price: 18_000 },
   ],
 };

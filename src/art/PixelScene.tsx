@@ -41,6 +41,12 @@ export interface PixelSceneProps<D> {
    * `background`; "cover" fills the box and crops the scene's edges.
    */
   fit?: "contain" | "cover";
+  /**
+   * Scale by whole steps (the default), so every art pixel is the same size.
+   * False scales to fit the box exactly: a wide scene such as a map fills its
+   * box far better, at the cost of art pixels differing by one screen pixel.
+   */
+  wholeSteps?: boolean;
   /** CSS colour behind and around the scene. */
   background?: string;
   className?: string;
@@ -52,7 +58,7 @@ export interface PixelSceneProps<D> {
  * steps where it fits so every art pixel is the same size. A read-only view:
  * it draws what it is given and never changes game state.
  */
-export function PixelScene<D>({ width, height, data, setup, fit = "contain", background, className }: PixelSceneProps<D>) {
+export function PixelScene<D>({ width, height, data, setup, fit = "contain", wholeSteps = true, background, className }: PixelSceneProps<D>) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(data);
   latest.current = data;
@@ -97,7 +103,7 @@ export function PixelScene<D>({ width, height, data, setup, fit = "contain", bac
               ? Math.max(app.screen.width / width, app.screen.height / height)
               : Math.min(app.screen.width / width, app.screen.height / height);
           // Whole steps keep every art pixel the same size; below 2x that would waste too much room.
-          const scale = fitScale >= 2 ? (fit === "cover" ? Math.ceil(fitScale) : Math.floor(fitScale)) : fitScale;
+          const scale = wholeSteps && fitScale >= 2 ? (fit === "cover" ? Math.ceil(fitScale) : Math.floor(fitScale)) : fitScale;
           root.scale.set(scale);
           root.position.set(
             Math.round((app.screen.width - width * scale) / 2),

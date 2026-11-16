@@ -267,7 +267,16 @@ function SkillItem({ skill, stage, act }: { skill: SkillView; stage: StageDefini
       highlight={highlight}
       meta={
         <>
-          <span className="level-badge">Lv {skill.level}</span> +{percent}% on {skill.affects.map((gig) => gig.name).join(", ")}
+          <span className="level-badge">Lv {skill.level}</span> +{percent}% on{" "}
+          {skill.affects.length === stage.balance.gigs.length ? (
+            `every ${stage.balance.labels.gig}`
+          ) : (
+            <span className="skill-gigs" title={skill.affects.map((gig) => gig.name).join("\n")}>
+              {skill.affects.map((gig) => (
+                <PixelIcon key={gig.gigId} sprite={itemIcon(stage, "gig", gig.gigId)} scale={1} label={gig.name} />
+              ))}
+            </span>
+          )}
         </>
       }
       action={

@@ -96,7 +96,7 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
               key={skill.id}
               sprite={CERT_ICON}
               label={CERTIFICATE_NAMES[skill.id] ?? `${skill.id}.pdf`}
-              badge={skill.level > 1 ? `x${skill.level}` : undefined}
+              badge={skill.level > 1 ? `×${skill.level}` : undefined}
               selected={selected === skill.id}
               onSelect={() => setSelected(skill.id)}
               className="screen-icon-extra"
