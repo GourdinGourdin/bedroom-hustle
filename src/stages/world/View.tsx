@@ -1,21 +1,28 @@
 import { PixelScene } from "../../art";
 import type { StageViewProps } from "../types";
-import { MAP_HEIGHT, MAP_WIDTH, setupWorld } from "./scene";
+import { SCENE_HEIGHT, SCENE_WIDTH, setupWorld } from "./scene";
 
 /**
- * The World stage's view. Placeholder from the foundation ticket: a map
- * whose markets light up when opened, with a marker per office. Tapping it
- * speeds up the market worked by hand.
+ * The World stage's view: a pixel-art world map. Markets light up when
+ * opened, offices appear in their cities, and infrastructure and landmarks
+ * appear on and around the map. Tapping it speeds up the market worked by
+ * hand.
  */
 export function WorldView({ view, act, reducedMotion }: StageViewProps) {
   return (
     <div style={{ position: "absolute", inset: 0 }} onPointerDown={() => act({ type: "tap" })}>
       <PixelScene
-        width={MAP_WIDTH}
-        height={MAP_HEIGHT}
-        background="var(--c-blue1)"
+        width={SCENE_WIDTH}
+        height={SCENE_HEIGHT}
+        background="var(--c-ink1)"
         data={{
-          markets: view.gigs.map((gig) => ({ unlocked: gig.unlocked, offices: gig.agentCount, working: gig.working })),
+          markets: view.gigs.map((gig) => ({
+            unlocked: gig.unlocked,
+            offices: gig.agentCount,
+            working: gig.working,
+            progress: gig.progress,
+          })),
+          owned: [...view.equipment, ...view.lifestyle].filter((item) => item.owned).map((item) => item.id),
           reducedMotion,
         }}
         setup={setupWorld}
