@@ -185,7 +185,7 @@ export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotio
               {history.length === 0 && <li className="casino-history-empty">History</li>}
             </ol>
             <span className="casino-spot">
-              <ChipStack amount={stake} label={`${formatMoney(stake)} on ${betLabel(shownBet)}`} />
+              <ChipStack amount={stake} label={`${formatMoney(stake)} on ${shownBet.kind === "number" ? shownBet.number : shownBet.kind}`} />
             </span>
           </div>
         </div>

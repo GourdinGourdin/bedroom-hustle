@@ -95,10 +95,6 @@ function stamp(grid: string[][], glyph: readonly string[], x: number, y: number,
   });
 }
 
-function rotate180(glyph: readonly string[]): string[] {
-  return [...glyph].reverse().map((line) => line.split("").reverse().join(""));
-}
-
 /** A small crown, drawn above the big pip on kings, queens and jacks. */
 const CROWNS: Partial<Record<Rank, readonly string[]>> = {
   13: ["#.#.#", "#####", "#+#+#"],
@@ -126,8 +122,8 @@ export function cardSprite(card: Card): PixelSprite {
   const glyph = RANK_GLYPHS[card.rank];
   stamp(grid, glyph, 2, 2, ink);
   stamp(grid, SMALL_SUITS[card.suit], 1, 8, ink);
-  const flipped = rotate180(glyph);
-  stamp(grid, flipped, CARD_WIDTH - 2 - flipped[0]!.length, CARD_HEIGHT - 7, ink);
+  // The bottom index stays upright: a rotated 9 would read as a 6 at this size.
+  stamp(grid, glyph, CARD_WIDTH - 2 - glyph[0]!.length, CARD_HEIGHT - 7, ink);
 
   if (face) {
     // A gold-framed court panel: crown, pip, and a robe in the suit's colour.

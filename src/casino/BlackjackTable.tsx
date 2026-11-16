@@ -20,6 +20,8 @@ interface Round {
   dealerUp: number;
   /** The amount reported when the hand was settled; null until then. */
   settled: number | null;
+  /** The stake the hand was settled for (less than `stake` if the player spent money mid-hand). */
+  settledStake: number;
 }
 
 const DEAL_MS = 230;
@@ -88,9 +90,10 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
     } else if (hand.outcome) {
       const outcome = hand.outcome;
       next = () => {
-        const amount = payout(outcome, liveStake(round.stake, moneyRef.current));
+        const settledStake = liveStake(round.stake, moneyRef.current);
+        const amount = payout(outcome, settledStake);
         resultRef.current(amount);
-        setRound((r) => r && { ...r, settled: amount });
+        setRound((r) => r && { ...r, settled: amount, settledStake });
       };
       wait = reducedMotion ? 0 : 250;
     }
@@ -120,6 +123,7 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
       dealt: reducedMotion ? 4 : 0,
       dealerUp: 1,
       settled: null,
+      settledStake: bet,
     });
   };
 
@@ -134,7 +138,7 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
         .filter(({ i }) => (i === 0 ? round.dealt >= 2 : i === 1 ? round.dealt >= 4 : i < round.dealerUp))
     : [];
   const dealerFaceUp = dealerCards.filter(({ i }) => i < (round?.dealerUp ?? 0)).map(({ card }) => card);
-  const stake = round ? liveStake(round.stake, money) : bet;
+  const stake = !round ? bet : round.settled !== null ? round.settledStake : liveStake(round.stake, money);
   const result = round?.settled != null && round.hand.outcome ? RESULT_TEXT[round.hand.outcome] : null;
   const motion = reducedMotion ? "none" : "deal";
 

@@ -124,7 +124,7 @@
   cursor: pointer;
 }
 
-.casino-tab:hover:not(:disabled) {
+.casino-tab:hover:not(:disabled):not([aria-selected="true"]) {
   color: var(--text);
 }
 
@@ -251,7 +251,6 @@
 /* --- Blackjack ------------------------------------------------------------- */
 
 .casino-felt-bj {
-  min-height: 330px;
   justify-content: space-between;
 }
 
@@ -474,7 +473,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  z-index: 2;
+  z-index: 5;
   width: min(86%, 300px);
   transform: translate(-50%, -50%);
   display: flex;
@@ -707,7 +706,7 @@
 }
 
 .casino-readout {
-  flex: 1 1 120px;
+  flex: 1 1 96px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -752,6 +751,18 @@
   color: var(--c-gold3);
 }
 
+.casino-readout .casino-stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.casino-readout .casino-stack-label {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .casino-history {
   display: flex;
   flex-wrap: wrap;
@@ -787,6 +798,24 @@
   color: var(--c-green3);
   outline: none;
   box-shadow: inset 0 0 0 2px var(--c-green0);
+}
+
+/* On roulette the plaque pops over the board, keeping the wheel and number in view. */
+.casino-felt-rl .casino-banner {
+  top: auto;
+  bottom: 36px;
+  transform: translateX(-50%);
+  animation-name: casino-pop-low;
+  cursor: pointer;
+}
+
+@keyframes casino-pop-low {
+  from {
+    transform: translateX(-50%) scale(0.4);
+  }
+  60% {
+    transform: translateX(-50%) scale(1.08);
+  }
 }
 
 .casino-board {
@@ -943,6 +972,33 @@
   }
   .casino-wallet-money {
     font-size: 20px;
+  }
+}
+
+/* Narrow windows: the readout goes under the wheel as one row. */
+@container casino (max-width: 340px) {
+  .casino-wheel-area {
+    flex-direction: column;
+  }
+  .casino-readout {
+    width: 100%;
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .casino-plaque {
+    flex: 0 0 84px;
+    min-height: 58px;
+  }
+  .casino-plaque-num {
+    font-size: 38px;
+  }
+  .casino-history {
+    flex: 1 1 100px;
+  }
+  .casino-readout .casino-spot {
+    flex-basis: 100%;
   }
 }
 
