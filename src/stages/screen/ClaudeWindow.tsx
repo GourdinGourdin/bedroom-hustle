@@ -19,6 +19,9 @@ export interface ClaudeWindowProps {
   reducedMotion: boolean;
   act: (action: Action) => void;
   onFocus: () => void;
+  /** Shrunk to a strip with the gig and its progress, so the desktop shows. */
+  minimised: boolean;
+  onToggleMinimised: () => void;
 }
 
 /**
@@ -27,7 +30,20 @@ export interface ClaudeWindowProps {
  * answer fills in line by line as the gig progresses. Clicking anywhere in
  * the window works faster.
  */
-export function ClaudeWindow({ gig, startable, handCompleted, pro, goodWifi, active, gigNoun, reducedMotion, act, onFocus }: ClaudeWindowProps) {
+export function ClaudeWindow({
+  gig,
+  startable,
+  handCompleted,
+  pro,
+  goodWifi,
+  active,
+  gigNoun,
+  reducedMotion,
+  act,
+  onFocus,
+  minimised,
+  onToggleMinimised,
+}: ClaudeWindowProps) {
   const exchange = gig ? exchangeFor(gig.id, handCompleted) : null;
   const frame = gig && exchange ? chatFrame(exchange, gig.progress) : null;
   // While the next prompt is typed, the last delivered exchange stays on screen, dimmed.
@@ -43,11 +59,23 @@ export function ClaudeWindow({ gig, startable, handCompleted, pro, goodWifi, act
       className="screen-claude"
       data-pro={pro || undefined}
       data-working={gig ? true : undefined}
+      data-min={minimised || undefined}
       onPointerDown={() => {
         onFocus();
         if (gig) act({ type: "tap" });
       }}
     >
+      <button
+        type="button"
+        className="screen-min-btn"
+        aria-label={minimised ? "Restore Claude window" : "Minimise Claude window"}
+        title={minimised ? "Restore" : "Minimise"}
+        aria-expanded={!minimised}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={onToggleMinimised}
+      >
+        <span aria-hidden="true" data-icon={minimised ? "restore" : "min"} />
+      </button>
       <Window
         title={
           <>
@@ -57,6 +85,23 @@ export function ClaudeWindow({ gig, startable, handCompleted, pro, goodWifi, act
         icon={claudeAppIcon}
         active={active}
       >
+        {minimised ? (
+          <div className="screen-strip">
+            {gig ? (
+              <>
+                <span className="screen-strip-row">
+                  <span className="screen-task-chip">{gig.name}</span>
+                  <span className="screen-task-pay">{formatPayout(gig.payout)}</span>
+                </span>
+                <ProgressBar value={gig.progress} tone={pro ? "gold" : "green"} label={`${gig.name} progress`} />
+              </>
+            ) : (
+              <span className="screen-strip-row">
+                <span className="screen-hint">No {gigNoun} running. Restore the window to pick one.</span>
+              </span>
+            )}
+          </div>
+        ) : (
         <div className="screen-chat">
           {gig && exchange && frame ? (
             <>
@@ -160,6 +205,7 @@ export function ClaudeWindow({ gig, startable, handCompleted, pro, goodWifi, act
             </div>
           )}
         </div>
+        )}
       </Window>
     </div>
   );

@@ -1080,3 +1080,43 @@ describe("casino results", () => {
     expect(readGame(balance, game).stats.casinoNet).toBe(-30);
   });
 });
+
+describe("The spam pop-up", () => {
+  const holding = (money: number): GameState => ({ ...createGame(), money, moneyEarned: money });
+  const shown = (state: GameState) => applyAction(balance, state, { type: "spamPopupShown" });
+  const scam = (state: GameState) => applyAction(balance, state, { type: "spamPopupScam" });
+
+  it("has not appeared in a new game", () => {
+    expect(createGame().spamPopupSeen).toBe(false);
+    expect(readGame(balance, createGame()).spamPopupSeen).toBe(false);
+  });
+
+  it("is remembered once it has appeared, and nothing else changes", () => {
+    const before = holding(500);
+    const after = shown(before);
+    expect(readGame(balance, after).spamPopupSeen).toBe(true);
+    expect(after).toEqual({ ...before, spamPopupSeen: true });
+  });
+
+  it("takes all the money in hand when clicked through, not as a casino loss or as spending earned money", () => {
+    const after = scam(shown(holding(500)));
+    expect(after.money).toBe(0);
+    expect(after.casinoNet).toBe(0);
+    expect(after.moneyEarned).toBe(500);
+  });
+
+  it("takes nothing if it never appeared", () => {
+    const before = holding(500);
+    expect(scam(before)).toBe(before);
+  });
+
+  it("costs nothing when only shown and closed", () => {
+    expect(shown(holding(500)).money).toBe(500);
+  });
+
+  it("stays seen across a save, and an older save without the field loads as not seen", () => {
+    expect(loadGame(balance, saveGame(shown(holding(10)))).spamPopupSeen).toBe(true);
+    const { spamPopupSeen: _, ...older } = holding(10);
+    expect(loadGame(balance, JSON.stringify({ version: 2, state: older })).spamPopupSeen).toBe(false);
+  });
+});

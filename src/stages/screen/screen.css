@@ -174,6 +174,83 @@
     linear-gradient(var(--c-ink2), var(--c-ink2)) padding-box;
 }
 
+/* Minimise / restore, drawn over the right end of the title bar. */
+.screen-min-btn {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--c-paper1);
+  box-shadow:
+    inset -2px -2px 0 var(--c-ink4),
+    inset 2px 2px 0 var(--c-paper0),
+    0 0 0 2px var(--outline);
+  cursor: pointer;
+}
+
+.screen-min-btn:active {
+  box-shadow:
+    inset 2px 2px 0 var(--c-ink4),
+    0 0 0 2px var(--outline);
+}
+
+.screen-min-btn:focus-visible {
+  outline: 2px solid var(--c-gold3);
+  outline-offset: 2px;
+}
+
+.screen-min-btn span {
+  display: block;
+  width: 10px;
+  background: var(--c-ink0);
+}
+
+.screen-min-btn span[data-icon="min"] {
+  height: 2px;
+  margin-top: 8px;
+}
+
+.screen-min-btn span[data-icon="restore"] {
+  height: 8px;
+  background: transparent;
+  box-shadow: inset 0 2px 0 var(--c-ink0), inset 0 0 0 1px var(--c-ink0);
+}
+
+.screen-claude .window-title {
+  padding-right: 30px;
+}
+
+/* Minimised: a strip at the bottom of the work area with the gig and its progress. */
+.screen-claude[data-min] {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: auto;
+  max-height: none;
+  max-width: 380px;
+}
+
+.screen-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.screen-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+}
+
 /* The paid plan: gold chrome. */
 .screen-claude[data-pro] .window[data-active="true"] .window-bar {
   background: repeating-linear-gradient(to bottom, var(--c-gold3) 0 2px, var(--c-gold2) 2px 4px);
@@ -592,6 +669,25 @@
     inset -2px -2px 0 var(--c-green2);
   cursor: pointer;
   animation: screen-ad-pulse 700ms steps(1) infinite;
+}
+
+.screen-ad-steps {
+  grid-column: 1 / -1;
+  font-family: var(--font-caps);
+  font-size: 10px;
+  color: var(--c-red1);
+}
+
+.screen-ad-loss {
+  grid-column: 1 / -1;
+  font-family: var(--font-num) !important;
+  font-size: 28px !important;
+  line-height: 1;
+  color: var(--c-red1) !important;
+}
+
+.screen-ad[data-done] .screen-ad-body {
+  grid-template-columns: 1fr;
 }
 
 @keyframes screen-ad-pulse {

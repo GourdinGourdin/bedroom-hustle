@@ -162,7 +162,7 @@ export interface WheelProps {
   /** The pose to show while not spinning. */
   rest: WheelPose;
   /** While set, the wheel animates from `rest` to land the ball on `spin.number`. */
-  spin: { number: number; id: number } | null;
+  spin: WheelSpin | null;
   /** Called with the final pose when the ball has landed. */
   onLanded: (pose: WheelPose) => void;
   reducedMotion: boolean;
@@ -194,6 +194,24 @@ export function landedPose(from: WheelPose, number: number): WheelPose {
   return { ...spinPose(from, number, 1), lit: WHEEL_ORDER.indexOf(number), blink: true };
 }
 
+/** A spin in progress: the number it lands on and when the ball was thrown. */
+export interface WheelSpin {
+  id: number;
+  number: number;
+  /** `performance.now()` when the ball was thrown. */
+  startedAt: number;
+}
+
+/**
+ * Where a spin is at `now`. Time is measured from when the ball was thrown,
+ * not from when the animation (re)started, so the spin lands on time however
+ * often the view re-renders or the animation restarts.
+ */
+export function spinFrame(from: WheelPose, spin: WheelSpin, now: number): { pose: WheelPose; landed: boolean } {
+  const t = Math.min(1, Math.max(0, (now - spin.startedAt) / SPIN_MS));
+  return t < 1 ? { pose: spinPose(from, spin.number, t), landed: false } : { pose: landedPose(from, spin.number), landed: true };
+}
+
 /** The roulette wheel, drawn pixel by pixel at low resolution and scaled up crisp. */
 export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -220,43 +238,45 @@ export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps
     return () => clearInterval(timer);
   }, [rest, spin, reducedMotion]);
 
-  // Animate a spin.
+  // Animate a spin. The game re-renders every frame, so this effect keys on
+  // the spin's id only: restarting it each render would never let it land.
+  const spinRef = useRef(spin);
+  spinRef.current = spin;
+  const spinId = spin?.id ?? null;
   useEffect(() => {
-    if (!spin) return;
+    const current = spinRef.current;
+    if (!current) return;
     const context = canvasRef.current?.getContext("2d");
     const from = restRef.current;
     if (!context || reducedMotion) {
-      landedRef.current(landedPose(from, spin.number));
+      landedRef.current(landedPose(from, current.number));
       return;
     }
     const image = context.createImageData(WHEEL_SIZE, WHEEL_SIZE);
     let frame = 0;
-    const start = performance.now();
     let done = false;
+    const land = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(frame);
+      landedRef.current(landedPose(from, current.number));
+    };
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / SPIN_MS);
-      draw(image, spinPose(from, spin.number, t));
+      const { pose, landed } = spinFrame(from, current, now);
+      draw(image, pose);
       context.putImageData(image, 0, 0);
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else {
-        done = true;
-        landedRef.current(landedPose(from, spin.number));
-      }
+      if (landed) land();
+      else frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     // A hidden tab stops animation frames; a timer makes sure the spin still ends.
-    const fallback = setTimeout(() => {
-      if (!done) {
-        done = true;
-        cancelAnimationFrame(frame);
-        landedRef.current(landedPose(from, spin.number));
-      }
-    }, SPIN_MS + 600);
+    const fallback = setTimeout(land, Math.max(0, current.startedAt + SPIN_MS + 600 - performance.now()));
     return () => {
+      done = true;
       cancelAnimationFrame(frame);
       clearTimeout(fallback);
     };
-  }, [spin, reducedMotion]);
+  }, [spinId, reducedMotion]);
 
   return (
     <canvas
