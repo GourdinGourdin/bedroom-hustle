@@ -4,15 +4,15 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 Spec: `.scratch/four-stages/spec.md`
 
-- [ ] The room is isometric pixel art with crisp pixels and no plain untextured boxes; each object is recognisable without its label
-- [ ] The character has an idle and a working look, and the screen in the room reacts to gig progress
-- [ ] Each owned equipment and lifestyle item is drawn as a distinct, recognisable object, all visible together when everything is owned
-- [ ] Owned agents are represented in the room, up to a sensible visual cap
-- [ ] Every gig, skill, equipment and lifestyle item has a pixel icon shown in the side panel
-- [ ] The stage goal is "Rent an office"; the rest of the balance is version one's
-- [ ] The view is checked in the browser with nothing owned and with everything owned, at wide and narrow widths
-- [ ] Only the Room stage's folder is changed, apart from any small shared change listed in the report
+- [x] The room is isometric pixel art with crisp pixels and no plain untextured boxes; each object is recognisable without its label
+- [x] The character has an idle and a working look, and the screen in the room reacts to gig progress
+- [x] Each owned equipment and lifestyle item is drawn as a distinct, recognisable object, all visible together when everything is owned
+- [x] Owned agents are represented in the room, up to a sensible visual cap
+- [x] Every gig, skill, equipment and lifestyle item has a pixel icon shown in the side panel
+- [x] The stage goal is "Rent an office"; the rest of the balance is version one's
+- [x] The view is checked in the browser with nothing owned and with everything owned, at wide and narrow widths
+- [x] Only the Room stage's folder is changed, apart from any small shared change listed in the report
