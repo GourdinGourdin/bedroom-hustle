@@ -25,7 +25,7 @@ export const balance: StageBalance = {
   agentCostGrowth: 1.15,
   gigs: [
     { id: "pilot", name: "Pilot project (stays a pilot forever)", unlockPrice: 0, durationSeconds: 3, payout: 8000, agentBaseCost: 80_000 },
-    { id: "seats", name: "Sell seats nobody logs into", unlockPrice: 600_000, durationSeconds: 6, payout: 60_000, agentBaseCost: 700_000 },
+    { id: "seats", name: "Sell seats nobody logs into", unlockPrice: 250_000, durationSeconds: 6, payout: 60_000, agentBaseCost: 300_000 },
     { id: "integration", name: "Custom integration, mostly glue code", unlockPrice: 6_000_000, durationSeconds: 12, payout: 400_000, agentBaseCost: 7_000_000 },
     { id: "enterprise", name: "Enterprise deal, 90-page security review", unlockPrice: 60_000_000, durationSeconds: 24, payout: 3_000_000, agentBaseCost: 70_000_000 },
     { id: "government", name: "Government contract, due in 2031", unlockPrice: 600_000_000, durationSeconds: 48, payout: 20_000_000, agentBaseCost: 700_000_000 },

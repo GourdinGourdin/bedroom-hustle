@@ -26,7 +26,7 @@ export const balance: StageBalance = {
   agentCostGrowth: 1.15,
   gigs: [
     { id: "blog", name: 'Write a "thought leadership" post', unlockPrice: 0, durationSeconds: 2, payout: 5, agentBaseCost: 50 },
-    { id: "logo", name: "Generate a logo, bill it as branding", unlockPrice: 300, durationSeconds: 5, payout: 40, agentBaseCost: 400 },
+    { id: "logo", name: "Generate a logo, bill it as branding", unlockPrice: 150, durationSeconds: 5, payout: 40, agentBaseCost: 200 },
     { id: "chatbot", name: "Give the corner shop a chatbot", unlockPrice: 3000, durationSeconds: 10, payout: 250, agentBaseCost: 3500 },
     { id: "spreadsheet", name: 'Rename a spreadsheet "AI pipeline"', unlockPrice: 30_000, durationSeconds: 20, payout: 1800, agentBaseCost: 35_000 },
     { id: "wrapper", name: "Ship a wrapper app, call it a platform", unlockPrice: 300_000, durationSeconds: 40, payout: 12_000, agentBaseCost: 350_000 },

@@ -32,7 +32,7 @@ export const balance: StageBalance = {
   agentCostGrowth: 1.15,
   gigs: [
     { id: "pdf", name: "Summarise a PDF nobody read", unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 18 },
-    { id: "email", name: "Rewrite an email to sound busy", unlockPrice: 60, durationSeconds: 4, payout: 5, agentBaseCost: 90 },
+    { id: "email", name: "Rewrite an email to sound busy", unlockPrice: 25, durationSeconds: 4, payout: 5, agentBaseCost: 40 },
     { id: "formula", name: "Fix a formula, bill an hour", unlockPrice: 380, durationSeconds: 8, payout: 22, agentBaseCost: 450 },
     { id: "products", name: 'Write 200 product blurbs that say "elevate"', unlockPrice: 1200, durationSeconds: 14, payout: 80, agentBaseCost: 1400 },
     { id: "landing", name: "Build a landing page with a waitlist", unlockPrice: 1800, durationSeconds: 18, payout: 160, agentBaseCost: 2000 },

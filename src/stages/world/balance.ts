@@ -28,7 +28,7 @@ export const balance: StageBalance = {
   agentCostGrowth: 1.15,
   gigs: [
     { id: "north-america", name: "North America", unlockPrice: 0, durationSeconds: 4, payout: 4_000_000, agentBaseCost: 40_000_000 },
-    { id: "europe", name: "Europe", unlockPrice: 300_000_000, durationSeconds: 8, payout: 30_000_000, agentBaseCost: 360_000_000 },
+    { id: "europe", name: "Europe", unlockPrice: 150_000_000, durationSeconds: 8, payout: 30_000_000, agentBaseCost: 180_000_000 },
     { id: "asia-pacific", name: "Asia-Pacific", unlockPrice: 3_000_000_000, durationSeconds: 16, payout: 200_000_000, agentBaseCost: 3_600_000_000 },
     { id: "latin-america", name: "Latin America", unlockPrice: 30_000_000_000, durationSeconds: 32, payout: 1_400_000_000, agentBaseCost: 36_000_000_000 },
     { id: "middle-east-africa", name: "Middle East & Africa", unlockPrice: 60_000_000_000, durationSeconds: 64, payout: 3_600_000_000, agentBaseCost: 70_000_000_000 },

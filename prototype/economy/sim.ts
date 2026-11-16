@@ -1,0 +1,277 @@
+// PROTOTYPE - the economy simulator. Plays one stage from zero through the
+// game's real rules module with a simulated keen player, and records every
+// purchase with its payback time. Used by play-game.ts (the report) and
+// tune.ts (the balance tuner).
+//
+// The keen player:
+// - taps the gig he works by hand `taps` times a second, all the time, and
+//   always works his best-paying open gig;
+// - looks at the shop every `reaction` seconds and buys at once when the
+//   best purchase is affordable;
+// - judges every income purchase (automation, skill level, equipment, a gig
+//   unlock together with its first automation) by its payback time: price
+//   divided by the money per second it adds, his own tapping included. He
+//   picks the one that pays back soonest counting the wait to afford it, and
+//   only if it still gets him to the stage goal sooner (otherwise he saves);
+// - buys the next lifestyle item as soon as it costs no more than `impulse`
+//   seconds of income (lifestyle earns nothing: it is a progress marker), and
+//   saves for it when nothing else would get him to the goal sooner.
+
+import { advance, applyAction, createGame, readGame } from "../../src/rules/rules.ts";
+import type { Action, GameBalance, GameState, StageBalance } from "../../src/rules/rules.ts";
+
+export interface Player {
+  /** Taps a second on the gig worked by hand. */
+  taps: number;
+  /** Seconds between looks at the shop. */
+  reaction: number;
+  /** A lifestyle item is bought on impulse when it costs at most this many seconds of income. */
+  impulse: number;
+}
+
+export const KEEN: Player = { taps: 4, reaction: 0.5, impulse: 30 };
+
+export type Kind = "agent" | "unlock" | "skill" | "equipment" | "lifestyle" | "goal";
+
+export interface Purchase {
+  /** Seconds into the stage. */
+  t: number;
+  /** Seconds since the previous purchase. */
+  wait: number;
+  kind: Kind;
+  /** The item's id (a gig id for agents and unlocks). */
+  id: string;
+  label: string;
+  price: number;
+  /** Income per second before the purchase, the player's own tapping included. */
+  income: number;
+  /** Money per second the purchase adds; 0 for lifestyle. */
+  gain: number;
+  /** price / gain in seconds; null for lifestyle. */
+  payback: number | null;
+}
+
+export interface StageRun {
+  stage: StageBalance;
+  finished: boolean;
+  seconds: number;
+  purchases: Purchase[];
+  /** Items never bought before the stage goal: locked gigs, skills at level 0, equipment. */
+  skipped: string[];
+  /** Income per second (tapping included) sampled every TRACE_SECONDS from the start. */
+  trace: number[];
+}
+
+/** For probe runs: stop early instead of at the stage goal. */
+export interface Stop {
+  /** Stop at this many seconds. */
+  at?: number;
+  /** Stop once every gig, skill and equipment item has been bought at least once. */
+  allBought?: boolean;
+}
+
+export const TRACE_SECONDS = 5;
+
+const TICK = 0.25;
+/** Give up after this much play: a stage far too slow would otherwise run for ever. */
+const CAP_SECONDS = 4 * 60 * 60;
+
+interface Option {
+  kind: Kind;
+  id: string;
+  label: string;
+  actions: Action[];
+}
+
+export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop = {}): StageRun {
+  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  const labels = stage.labels;
+
+  /** Money per second: automation plus the best open gig worked by hand at the player's tap rate. */
+  const income = (s: GameState): number => {
+    const v = readGame(b, s);
+    let hand = 0;
+    for (const g of v.gigs) {
+      if (g.unlocked) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
+    }
+    return v.incomePerSecond + hand;
+  };
+
+  const trial = (s: GameState, actions: Action[]) => {
+    let st: GameState = { ...s, money: 1e15 };
+    for (const a of actions) st = applyAction(b, st, a);
+    return { cost: 1e15 - st.money, after: { ...st, money: s.money } };
+  };
+
+  const options = (s: GameState): Option[] => {
+    const v = readGame(b, s);
+    const list: Option[] = [];
+    for (const g of v.gigs) {
+      if (g.unlocked) {
+        list.push({ kind: "agent", id: g.id, label: `${labels.automationOne} #${g.agentCount + 1}: ${g.name}`, actions: [{ type: "buyAgent", gigId: g.id }] });
+      }
+    }
+    for (const k of v.skills) {
+      list.push({ kind: "skill", id: k.id, label: `${labels.skills}: ${k.name} level ${k.level + 1}`, actions: [{ type: "levelSkill", skillId: k.id }] });
+    }
+    const eq = v.equipment.find((e) => e.next);
+    if (eq) list.push({ kind: "equipment", id: eq.id, label: `${labels.equipment}: ${eq.name}`, actions: [{ type: "buyEquipment", equipmentId: eq.id }] });
+    const locked = v.gigs.find((g) => !g.unlocked);
+    if (locked) {
+      list.push({
+        kind: "unlock",
+        id: locked.id,
+        label: `Unlock: ${locked.name}`,
+        actions: [{ type: "unlockGig", gigId: locked.id }, { type: "buyAgent", gigId: locked.id }],
+      });
+    }
+    return list;
+  };
+
+  let s = createGame();
+  let t = 0;
+  let last = 0;
+  let lastLook = -Infinity;
+  let tapClock = 0;
+  const purchases: Purchase[] = [];
+
+  const workBestGig = () => {
+    const v = readGame(b, s);
+    let best = v.gigs[0]!;
+    for (const g of v.gigs) if (g.unlocked && g.payout / g.durationSeconds > best.payout / best.durationSeconds) best = g;
+    if (v.currentGig?.id !== best.id) s = applyAction(b, s, { type: "startGig", gigId: best.id });
+  };
+
+  const buy = (o: Option, rate: number) => {
+    const { cost, after } = trial(s, o.actions);
+    const gain = o.kind === "lifestyle" || o.kind === "goal" ? 0 : income(after) - rate;
+    for (const a of o.actions) s = applyAction(b, s, a);
+    purchases.push({ t, wait: t - last, kind: o.kind, id: o.id, label: o.label, price: cost, income: rate, gain, payback: gain > 0 ? cost / gain : null });
+    last = t;
+    workBestGig();
+  };
+
+  /** Looks at the shop; returns true when something was bought. */
+  const look = (): boolean => {
+    const rate = income(s);
+    const own = s.stage.lifestyleOwned;
+    const next = stage.lifestyle[own]!;
+    const isGoal = own === stage.lifestyle.length - 1;
+    const life: Option = {
+      kind: isGoal ? "goal" : "lifestyle",
+      id: next.id,
+      label: `${isGoal ? "GOAL" : labels.lifestyle}: ${next.name}`,
+      actions: [{ type: "buyLifestyle", itemId: next.id }],
+    };
+    if (next.price <= rate * player.impulse) {
+      if (s.money >= next.price) {
+        buy(life, rate);
+        return true;
+      }
+      return false;
+    }
+    const left = stage.lifestyle.slice(own).reduce((sum, l) => sum + l.price, 0);
+    const saving = Math.max(0, left - s.money) / rate;
+    let best: { o: Option; cost: number } | null = null;
+    let bestScore = Infinity;
+    for (const o of options(s)) {
+      const { cost, after } = trial(s, o.actions);
+      const rateAfter = income(after);
+      if (!(rateAfter > rate)) continue;
+      const wait = Math.max(0, cost - s.money) / rate;
+      const moneyAfter = s.money + wait * rate - cost;
+      const finish = wait + Math.max(0, left - moneyAfter) / rateAfter;
+      if (finish >= saving) continue;
+      const score = wait + cost / (rateAfter - rate);
+      if (score < bestScore) {
+        best = { o, cost };
+        bestScore = score;
+      }
+    }
+    if (!best) {
+      if (s.money >= next.price) {
+        buy(life, rate);
+        return true;
+      }
+      return false;
+    }
+    if (s.money >= best.cost) {
+      buy(best.o, rate);
+      return true;
+    }
+    return false;
+  };
+
+  const trace: number[] = [];
+  const unbought = () => {
+    const v = readGame(b, s);
+    return [
+      ...v.gigs.filter((g) => !g.unlocked).map((g) => `${labels.gig} ${g.id}`),
+      ...v.skills.filter((k) => k.level === 0).map((k) => `skill ${k.id}`),
+      ...v.equipment.filter((e) => !e.owned).map((e) => `equipment ${e.id}`),
+    ];
+  };
+
+  workBestGig();
+  while (!s.gameComplete && t < Math.min(CAP_SECONDS, stop.at ?? Infinity)) {
+    if (t >= trace.length * TRACE_SECONDS) trace.push(income(s));
+    if (stop.allBought && unbought().length === 0) break;
+    if (t - lastLook >= player.reaction - 1e-9) {
+      lastLook = t;
+      if (look()) continue;
+    }
+    s = advance(b, s, TICK);
+    t += TICK;
+    tapClock += player.taps * TICK;
+    while (tapClock >= 1) {
+      s = applyAction(b, s, { type: "tap" });
+      tapClock -= 1;
+    }
+  }
+
+  return { stage, finished: s.gameComplete, seconds: t, purchases, skipped: unbought(), trace };
+}
+
+export interface Checks {
+  /** When the first automation was bought, in seconds. */
+  firstAgent: number;
+  /** When the second gig was unlocked, in seconds. */
+  secondGig: number;
+  longestWait: Purchase;
+  /**
+   * The worst case of a purchase paying back faster than a cheaper one bought
+   * before it: the earlier payback divided by the later one.
+   */
+  worstJump: { ratio: number; earlier: Purchase | null; later: Purchase | null };
+}
+
+export function check(run: StageRun): Checks {
+  const ps = run.purchases;
+  const firstAgent = ps.find((p) => p.kind === "agent" || p.kind === "unlock")?.t ?? Infinity;
+  const secondGig = ps.find((p) => p.kind === "unlock")?.t ?? Infinity;
+  const longestWait = ps.reduce((a, p) => (p.wait > a.wait ? p : a));
+  let worstJump: Checks["worstJump"] = { ratio: 1, earlier: null, later: null };
+  ps.forEach((later, j) => {
+    if (later.payback === null) return;
+    for (const earlier of ps.slice(0, j)) {
+      if (earlier.payback === null || earlier.price >= later.price) continue;
+      const ratio = earlier.payback / later.payback;
+      if (ratio > worstJump.ratio) worstJump = { ratio, earlier, later };
+    }
+  });
+  return { firstAgent, secondGig, longestWait, worstJump };
+}
+
+export const clock = (sec: number) =>
+  `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+
+export const money = (n: number) =>
+  n >= 1e12
+    ? `$${+(n / 1e12).toPrecision(3)}T`
+    : n >= 1e9
+      ? `$${+(n / 1e9).toPrecision(3)}B`
+      : n >= 1e6
+        ? `$${+(n / 1e6).toPrecision(3)}M`
+        : n >= 1e3
+          ? `$${+(n / 1e3).toPrecision(3)}K`
+          : `$${+n.toPrecision(3)}`;
