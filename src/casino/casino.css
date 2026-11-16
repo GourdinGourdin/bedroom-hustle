@@ -1,0 +1,24 @@
+/* The casino window. Placeholder from the foundation ticket. */
+
+.casino-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.casino-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+}
+
+.casino-result {
+  margin: 0;
+  font-weight: 700;
+  color: var(--danger);
+}
+
+.casino-result[data-won="true"] {
+  color: var(--income);
+}

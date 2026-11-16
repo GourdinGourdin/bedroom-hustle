@@ -1,14 +1,28 @@
-import type { BalanceTable } from "./rules";
+import type { StageBalance } from "../../rules/rules";
 
 /**
- * Every economy number in the game. Tune the game here, not in the rules.
- * Values come from the tuned economy prototype (ticket 01; prototype/economy/balance.mjs).
- * Names are the final satirical ones approved by the author in ticket 10.
+ * The Room stage's economy: version one's bedroom, unchanged in numbers.
+ * Values come from version one's tuned economy prototype
+ * (prototype/economy/balance.mjs); names are the satirical ones the author
+ * approved in version one. Only the stage goal is renamed for version two.
  */
-export const balance: BalanceTable = {
+export const balance: StageBalance = {
+  id: "room",
+  name: "Room",
+  tagline: "Out of the screen and into the bedroom. Time to let agents do the work.",
+  labels: {
+    gigs: "Gigs",
+    gig: "gig",
+    automation: "Agents",
+    automationOne: "agent",
+    automationVerb: "Hire",
+    upgrades: "Upgrades",
+    skills: "Skills",
+    equipment: "Equipment",
+    lifestyle: "Lifestyle",
+  },
   tapSeconds: 0.5,
   agentCostGrowth: 1.15,
-  offlineCapSeconds: 2 * 60 * 60,
   gigs: [
     { id: "blog", name: 'Write a "thought leadership" post', unlockPrice: 0, durationSeconds: 2, payout: 1, agentBaseCost: 10 },
     { id: "logo", name: "Generate a logo, bill it as branding", unlockPrice: 60, durationSeconds: 5, payout: 8, agentBaseCost: 80 },
@@ -33,6 +47,6 @@ export const balance: BalanceTable = {
     { id: "coffee", name: "Espresso machine (business expense)", price: 1500 },
     { id: "standing-desk", name: "Standing desk (used sitting)", price: 20000 },
     { id: "plant", name: "A plant that is still alive", price: 250000 },
-    { id: "coworking", name: "Rent a co-working desk", price: 1000000 },
+    { id: "office", name: "Rent an office", price: 1000000 },
   ],
 };
