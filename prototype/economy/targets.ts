@@ -17,4 +17,24 @@ export const CONTENT_AT = 0.75;
 export const JUMP_LIMIT = 2;
 
 /** Each further automation of a gig, and each skill level, costs this many times the one before. */
-export const AGENT_COST_GROWTH = Number(process.env.GROWTH ?? 1.1);
+export const AGENT_COST_GROWTH = Number(process.env.GROWTH ?? 1.15);
+
+/**
+ * How fast payback times rise through a stage: paybacks grow as
+ * income^(PAYBACK_RISE_SECONDS / stage length). Used to set skill cost growth
+ * (ladder.ts skillGrowth).
+ */
+export const PAYBACK_RISE_SECONDS = Number(process.env.RISE ?? 90);
+
+/** The ladder's items (gigs after the second, skills, equipment) arrive evenly between these fractions of the stage. */
+export const FIRST_ITEM_AT = 0.04;
+export const LAST_ITEM_AT = 0.75;
+
+/** A new gig's first automation adds this share of the income the player has when it arrives. */
+export const TIER_GAIN = 0.5;
+
+/** Of a new gig's price (unlock plus first automation), the share that is the unlock. */
+export const UNLOCK_SHARE = 0.45;
+
+/** The last purchase before the goal should pay back in about this many seconds: the final save stays short. */
+export const GOAL_PAYBACK = 120;

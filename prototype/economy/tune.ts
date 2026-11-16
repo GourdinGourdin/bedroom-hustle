@@ -28,6 +28,7 @@
 import { gameBalance } from "../../src/stages/gameBalance.ts";
 import type { StageBalance } from "../../src/rules/rules.ts";
 import { nice, widen } from "./ladder.ts";
+import { writeBalance } from "./write.ts";
 import { KEEN, TRACE_SECONDS, check, clock, money, playStage } from "./sim.ts";
 import type { Purchase } from "./sim.ts";
 import { AGENT_COST_GROWTH, CONTENT_AT, JUMP_LIMIT, targetMinutes } from "./targets.ts";
@@ -76,9 +77,12 @@ function jumpOf(purchases: Purchase[], p: Purchase): number {
 }
 
 /**
- * Raises bargains and lowers what is never bought, until no first purchase
- * of an item pays back more than JUMP_LIMIT times faster than a cheaper one
- * before it. The opening (the first two gigs) is left alone. Probes with no
+ * Raises bargains and lowers what is never bought, until no purchase pays
+ * back more than JUMP_LIMIT times faster than a cheaper one before it. Each
+ * round raises the price of the earliest offending first purchase (gig
+ * unlock, equipment, a skill's first level); later skill levels follow
+ * skillGrowth (ladder.ts) and further automation the automation cost growth.
+ * The opening (the first two gigs) keeps its prices. Probes with no
  * lifestyle, as if the goal were far away, so every item gets a chance.
  */
 export function equalize(stage: StageBalance, until: number): StageBalance {
@@ -88,25 +92,23 @@ export function equalize(stage: StageBalance, until: number): StageBalance {
     ...stage.equipment.map((e) => ({ kind: "equipment" as const, id: e.id })),
   ];
   let out = stage;
-  for (let round = 0; round < 40; round++) {
+  for (let round = 0; round < 60; round++) {
     const run = playStage(withLifestyle(out, out.lifestyle.map(() => NEVER)), KEEN, { at: until });
-    let changed = false;
-    for (const item of items) {
-      const first = run.purchases.find((p) => p.kind === item.kind && p.id === item.id);
-      if (!first) {
-        out = scaleItem(out, item, 0.85);
-        changed = true;
-        continue;
-      }
-      const jump = jumpOf(run.purchases, first);
-      if (jump > JUMP_LIMIT * 0.9) {
-        out = scaleItem(out, item, Math.min(4, jump / (JUMP_LIMIT * 0.7)));
-        changed = true;
-        // Everything bought after this item depends on it: look again.
-        break;
-      }
+    const never = items.filter((item) => !run.purchases.some((p) => p.kind === item.kind && p.id === item.id));
+    for (const item of never) out = scaleItem(out, item, 0.85);
+    const openingIds = out.gigs.slice(0, 2).map((g) => g.id);
+    // Only first purchases are tuned here: later skill levels follow skillGrowth
+    // and further automation follows the automation cost growth.
+    const firsts = run.purchases.filter((p, i) => run.purchases.findIndex((q) => q.kind === p.kind && q.id === p.id) === i);
+    const offender = firsts.find(
+      (p) => p.kind !== "agent" && !(p.kind === "unlock" && openingIds.includes(p.id)) && jumpOf(run.purchases, p) > JUMP_LIMIT * 0.9,
+    );
+    if (!offender) {
+      if (never.length === 0) break;
+      continue;
     }
-    if (!changed) break;
+    const by = Math.min(4, jumpOf(run.purchases, offender) / (JUMP_LIMIT * 0.7));
+    out = scaleItem(out, { kind: offender.kind as Item["kind"], id: offender.id }, by);
   }
   return out;
 }
@@ -114,18 +116,34 @@ export function equalize(stage: StageBalance, until: number): StageBalance {
 export function fit(base: StageBalance, depth: number) {
   const target = targetMinutes(depth) * 60;
   const n = base.lifestyle.length;
-  const shaped = (spread: number) => equalize(widen(base, spread, AGENT_COST_GROWTH), target * 1.5);
+  const shaped = (spread: number) => equalize(widen(base, spread, AGENT_COST_GROWTH, target), target * 1.5);
   const contentDone = (spread: number) =>
     playStage(withLifestyle(shaped(spread), base.lifestyle.map(() => NEVER)), KEEN, { allBought: true, at: target * 3 }).seconds;
   const spread = solve(contentDone, target * CONTENT_AT, 0.5, 30, 14, true);
-  const stage = shaped(spread);
-  const trace = playStage(withLifestyle(stage, base.lifestyle.map(() => NEVER)), KEEN, { at: target }).trace;
+  let stage = shaped(spread);
+  // The probe has no goal to save for; a real player near the goal skips
+  // what no longer pays back in time. Make what he skips cheaper, then pace again.
+  for (let round = 0; ; round++) {
+    const paced = pace(stage, target, n);
+    const skipped = playStage(paced).skipped;
+    if (skipped.length === 0 || round === 12) return { spread, stage: paced };
+    for (const label of skipped) {
+      const [what, id] = label.split(" ");
+      const kind = what === "skill" ? "skill" : what === "equipment" ? "equipment" : "unlock";
+      stage = scaleItem(stage, { kind, id: id! }, 0.8);
+    }
+  }
+}
+
+/** Prices the lifestyle markers from the income curve and the goal so the stage takes `target` seconds. */
+function pace(stage: StageBalance, target: number, n: number): StageBalance {
+  const trace = playStage(withLifestyle(stage, stage.lifestyle.map(() => NEVER)), KEEN, { at: target }).trace;
   const incomeAt = (t: number) => trace[Math.min(trace.length - 1, Math.round(t / TRACE_SECONDS))]!;
-  const markers = base.lifestyle.slice(0, -1).map((_, i) => nice(KEEN.impulse * incomeAt(((i + 1) / n) * target)));
+  const markers = stage.lifestyle.slice(0, -1).map((_, i) => nice(KEEN.impulse * incomeAt(((i + 1) / n) * target)));
   const withGoal = (goal: number) => withLifestyle(stage, [...markers, nice(goal)]);
   const end = incomeAt(target);
   const goal = solve((g) => playStage(withGoal(g)).seconds, target, end, end * 1e4, 30, true);
-  return { spread, stage: withGoal(goal) };
+  return withGoal(goal);
 }
 
 const id = process.argv[2];
@@ -154,36 +172,3 @@ if (id) {
   }
 }
 
-/** Writes a number the way the balance files do: 1_500_000, 1.1, 25. */
-function literal(x: number): string {
-  if (!Number.isInteger(x)) return String(+x.toPrecision(6));
-  return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, "_");
-}
-
-/** Rewrites the prices, payouts and growth rates of a stage's balance.ts in place, keeping everything else. */
-export function writeBalance(path: string, stage: StageBalance): void {
-  const fs = process.getBuiltinModule("node:fs");
-  let text = fs.readFileSync(path, "utf8");
-  const setIn = (id: string, key: string, value: number) => {
-    const at = text.indexOf(`id: "${id}"`);
-    if (at < 0) throw new Error(`${path}: no item ${id}`);
-    const end = text.indexOf("}", at);
-    const block = text.slice(at, end);
-    const re = new RegExp(`${key}: [0-9_.]+`);
-    if (!re.test(block)) throw new Error(`${path}: ${id} has no ${key}`);
-    text = text.slice(0, at) + block.replace(re, `${key}: ${literal(value)}`) + text.slice(end);
-  };
-  text = text.replace(/agentCostGrowth: [0-9_.]+/, `agentCostGrowth: ${literal(stage.agentCostGrowth)}`);
-  for (const g of stage.gigs) {
-    setIn(g.id, "unlockPrice", g.unlockPrice);
-    setIn(g.id, "payout", g.payout);
-    setIn(g.id, "agentBaseCost", g.agentBaseCost);
-  }
-  for (const k of stage.skills) {
-    setIn(k.id, "baseCost", k.baseCost);
-    setIn(k.id, "costGrowth", k.costGrowth);
-  }
-  for (const e of stage.equipment) setIn(e.id, "price", e.price);
-  for (const l of stage.lifestyle) setIn(l.id, "price", l.price);
-  fs.writeFileSync(path, text);
-}

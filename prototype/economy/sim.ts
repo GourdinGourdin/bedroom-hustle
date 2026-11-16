@@ -60,6 +60,8 @@ export interface StageRun {
   skipped: string[];
   /** Income per second (tapping included) sampled every TRACE_SECONDS from the start. */
   trace: number[];
+  /** The game when the run stopped. */
+  state: GameState;
 }
 
 /** For probe runs: stop early instead of at the stage goal. */
@@ -83,25 +85,63 @@ interface Option {
   actions: Action[];
 }
 
+/** Money per second: automation plus the best open gig worked by hand at the player's tap rate. */
+export function incomeOf(stage: StageBalance, s: GameState, player: Player = KEEN): number {
+  const v = readGame({ offlineCapSeconds: 0, stages: [stage] }, s);
+  let hand = 0;
+  for (const g of v.gigs) {
+    if (g.unlocked) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
+  }
+  return v.incomePerSecond + hand;
+}
+
+/** What some actions would cost, and the state after them (money unchanged), whatever money is held. */
+export function trialOf(stage: StageBalance, s: GameState, actions: Action[]): { cost: number; after: GameState } {
+  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  let st: GameState = { ...s, money: 1e300 };
+  for (const a of actions) st = applyAction(b, st, a);
+  return { cost: priceOf(stage, s, actions), after: { ...st, money: s.money } };
+}
+
+/** The total price of some actions bought in order from this state. */
+function priceOf(stage: StageBalance, s: GameState, actions: Action[]): number {
+  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  let st = s;
+  let total = 0;
+  for (const a of actions) {
+    const before = { ...st, money: 1e300 };
+    const after = applyAction(b, before, a);
+    // Spend relative to a huge sum loses precision; read the price from the view instead.
+    total += spent(b, before, a, after);
+    st = { ...after, money: s.money };
+  }
+  return total;
+}
+
+function spent(b: GameBalance, before: GameState, a: Action, after: GameState): number {
+  if (after === before) return Infinity;
+  const v = readGame(b, before);
+  switch (a.type) {
+    case "buyAgent":
+      return v.gigs.find((g) => g.id === a.gigId)!.agentPrice;
+    case "unlockGig":
+      return v.gigs.find((g) => g.id === a.gigId)!.unlockPrice;
+    case "levelSkill":
+      return v.skills.find((k) => k.id === a.skillId)!.nextPrice;
+    case "buyEquipment":
+      return v.equipment.find((e) => e.id === a.equipmentId)!.price;
+    case "buyLifestyle":
+      return v.lifestyle.find((l) => l.id === a.itemId)!.price;
+    default:
+      return 0;
+  }
+}
+
 export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop = {}): StageRun {
   const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
   const labels = stage.labels;
-
-  /** Money per second: automation plus the best open gig worked by hand at the player's tap rate. */
-  const income = (s: GameState): number => {
-    const v = readGame(b, s);
-    let hand = 0;
-    for (const g of v.gigs) {
-      if (g.unlocked) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
-    }
-    return v.incomePerSecond + hand;
-  };
-
-  const trial = (s: GameState, actions: Action[]) => {
-    let st: GameState = { ...s, money: 1e15 };
-    for (const a of actions) st = applyAction(b, st, a);
-    return { cost: 1e15 - st.money, after: { ...st, money: s.money } };
-  };
+  const income = (s: GameState) => incomeOf(stage, s, player);
+  const trial = (s: GameState, actions: Action[]) => trialOf(stage, s, actions);
 
   const options = (s: GameState): Option[] => {
     const v = readGame(b, s);
@@ -229,7 +269,7 @@ export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop
     }
   }
 
-  return { stage, finished: s.gameComplete, seconds: t, purchases, skipped: unbought(), trace };
+  return { stage, finished: s.gameComplete, seconds: t, purchases, skipped: unbought(), trace, state: s };
 }
 
 export interface Checks {

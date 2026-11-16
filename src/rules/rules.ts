@@ -26,7 +26,11 @@ export interface SkillBalance {
   /** Price of level 1. Level N costs baseCost * costGrowth^(N-1). */
   baseCost: number;
   costGrowth: number;
-  /** Each level multiplies an affected gig's payout by (1 + level * this), per skill. */
+  /**
+   * Each level multiplies an affected gig's payout by (1 + this): the boosts
+   * compound, so level N multiplies it by (1 + this)^N. Compounding keeps a
+   * skill worth buying for a whole stage, which lets long stages keep growing.
+   */
   payoutBoostPerLevel: number;
   /** Ids of the gigs this skill raises the payout of. */
   affects: string[];
@@ -606,7 +610,7 @@ function gigPayout(stage: StageBalance, own: StageState, gig: GigBalance): numbe
   let payout = gig.payout;
   for (const skill of stage.skills) {
     if (skill.affects.includes(gig.id)) {
-      payout *= 1 + skillLevel(own, skill) * skill.payoutBoostPerLevel;
+      payout *= (1 + skill.payoutBoostPerLevel) ** skillLevel(own, skill);
     }
   }
   return payout;

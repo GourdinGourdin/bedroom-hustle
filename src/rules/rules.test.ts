@@ -557,10 +557,18 @@ describe("skills", () => {
       name: "Test code",
       payoutBoostPerLevel: 1,
       affects: [
-        { gigId: "logo", name: "Test logo", payout: 100, nextPayout: 150 },
-        { gigId: "app", name: "Test app", payout: 800, nextPayout: 1200 },
+        { gigId: "logo", name: "Test logo", payout: 100, nextPayout: 200 },
+        { gigId: "app", name: "Test app", payout: 800, nextPayout: 1600 },
       ],
     });
+  });
+
+  it("compound: each level multiplies the payout again", () => {
+    let game = level(withMoney(200), "words");
+    game = level(game, "words");
+    game = level(game, "words");
+    // post: 5 * 1.5^3
+    expect(readGame(balance, game).gigs[0]?.payout).toBeCloseTo(16.875);
   });
 
   it("keep their levels across a save and reload", () => {
