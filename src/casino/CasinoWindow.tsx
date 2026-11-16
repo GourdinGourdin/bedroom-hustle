@@ -1,6 +1,11 @@
-import { useState } from "react";
-import { CARDS_ICON } from "../art";
-import { Button, Window, formatMoney, formatSignedMoney } from "../ui/kit";
+import { useEffect, useRef, useState } from "react";
+import { CARDS_ICON, PixelIcon } from "../art";
+import { Window, formatMoney, formatSignedMoney } from "../ui/kit";
+import { clampBet, quickBet } from "./bet";
+import { BlackjackTable } from "./BlackjackTable";
+import { BetBar } from "./parts";
+import { RouletteTable } from "./RouletteTable";
+import { CHIPS } from "./sprites";
 import "./casino.css";
 
 /**
@@ -21,35 +26,91 @@ export interface CasinoWindowProps {
   reducedMotion: boolean;
 }
 
+type Game = "blackjack" | "roulette";
+
+/** The window's own width, to size the wheel by whole pixel steps. */
+function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+}
+
 /**
- * Placeholder from the foundation ticket: one double-or-nothing coin flip so
- * the money flow works end to end. The casino ticket replaces the body with
- * blackjack and roulette.
+ * The casino: blackjack and roulette for in-game money. The bet is never
+ * more than the money in hand; each finished game reports one signed amount
+ * through `onResult`.
  */
-export function CasinoWindow({ money, onResult, onClose }: CasinoWindowProps) {
-  const [last, setLast] = useState<number | null>(null);
-  const bet = Math.floor(money * 0.1);
+export function CasinoWindow({ money, onResult, onClose, reducedMotion }: CasinoWindowProps) {
+  const [game, setGame] = useState<Game>("blackjack");
+  const [bet, setBet] = useState(() => quickBet(0.1, money));
+  const [busy, setBusy] = useState(false);
+  const [net, setNet] = useState(0);
+  const [ref, width] = useWidth();
+
+  const shownBet = clampBet(bet, money);
+  const report = (amount: number) => {
+    setNet((n) => n + amount);
+    onResult(amount);
+  };
+  const betBar = <BetBar money={money} bet={bet} setBet={setBet} locked={busy} />;
+  const shared = { money, bet: shownBet, onResult: report, onBusyChange: setBusy, reducedMotion, betBar };
 
   return (
-    <Window title="Casino" icon={CARDS_ICON} onClose={onClose}>
-      <div className="casino-placeholder">
-        <p className="casino-note">Blackjack and roulette are being built. For now: a coin flip for 10% of your money.</p>
-        <Button
-          variant="primary"
-          disabled={bet < 1}
-          onClick={() => {
-            const amount = Math.random() < 0.5 ? bet : -bet;
-            setLast(amount);
-            onResult(amount);
-          }}
-        >
-          Flip for {formatMoney(bet)}
-        </Button>
-        {last !== null && (
-          <p className="casino-result" data-won={last > 0}>
-            {last > 0 ? "You won" : "You lost"} {formatSignedMoney(last)}
-          </p>
+    <Window title="Casino" icon={CARDS_ICON} onClose={onClose} className="casino-window">
+      <div className="casino" ref={ref} data-motion={reducedMotion ? "reduced" : "full"}>
+        <header className="casino-marquee">
+          <span className="casino-bulbs" aria-hidden="true" />
+          <div className="casino-marquee-inner">
+            <PixelIcon sprite={CHIPS.red} scale={2} />
+            <div className="casino-marquee-text">
+              <span className="casino-name">High Variance Club</span>
+              <span className="casino-tagline">Diversify your income streams</span>
+            </div>
+            <PixelIcon sprite={CHIPS.gold} scale={2} />
+          </div>
+        </header>
+
+        <div className="casino-bar">
+          <nav className="casino-tabs" role="tablist" aria-label="Games">
+            {(["blackjack", "roulette"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                className="casino-tab"
+                aria-selected={game === id}
+                disabled={busy && game !== id}
+                onClick={() => setGame(id)}
+              >
+                {id === "blackjack" ? "Blackjack" : "Roulette"}
+              </button>
+            ))}
+          </nav>
+          <div className="casino-wallet">
+            <span className="casino-caps">Wallet</span>
+            <span className="casino-wallet-money">{formatMoney(money)}</span>
+            {net !== 0 && (
+              <span className="casino-wallet-net" data-up={net > 0 || undefined} title="Won or lost this visit">
+                {formatSignedMoney(net)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {game === "blackjack" ? (
+          <BlackjackTable key="bj" {...shared} />
+        ) : (
+          <RouletteTable key="rl" {...shared} wheelScale={width >= 520 ? 3 : 2} />
         )}
+
+        <p className="casino-fine">In-game money only. The house edge is real; the money is not.</p>
       </div>
     </Window>
   );

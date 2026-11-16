@@ -1,24 +1,1004 @@
-/* The casino window. Placeholder from the foundation ticket. */
+/*
+ * The casino window: a marquee, a felt table framed in a wooden rail, drawn
+ * cards and chips, a pixel roulette wheel. Lays itself out on its own width
+ * (container queries), so it fits whatever slot the desktop gives it.
+ */
 
-.casino-placeholder {
+.casino {
+  container: casino / inline-size;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+  user-select: none;
+}
+
+.casino-caps {
+  font-family: var(--font-caps);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* --- Marquee --------------------------------------------------------------- */
+
+.casino-marquee {
+  position: relative;
+  padding: 9px;
+  background: var(--c-red1);
+  box-shadow:
+    inset 0 0 0 3px var(--c-ink0),
+    inset 0 0 0 9px var(--c-red0);
+}
+
+/* A ring of square bulbs that chase round the sign. */
+.casino-bulbs {
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  --bulb: var(--c-gold4);
+  --dim: var(--c-gold1);
+  background:
+    repeating-linear-gradient(to right, var(--bulb) 0 3px, transparent 3px 6px, var(--dim) 6px 9px, transparent 9px 12px) top / 100% 3px no-repeat,
+    repeating-linear-gradient(to left, var(--bulb) 0 3px, transparent 3px 6px, var(--dim) 6px 9px, transparent 9px 12px) bottom / 100% 3px no-repeat,
+    repeating-linear-gradient(to bottom, var(--dim) 0 3px, transparent 3px 6px, var(--bulb) 6px 9px, transparent 9px 12px) left / 3px 100% no-repeat,
+    repeating-linear-gradient(to top, var(--dim) 0 3px, transparent 3px 6px, var(--bulb) 6px 9px, transparent 9px 12px) right / 3px 100% no-repeat;
+  animation: casino-chase 0.9s steps(1) infinite;
+}
+
+@keyframes casino-chase {
+  50% {
+    --bulb: var(--c-gold1);
+    --dim: var(--c-gold4);
+  }
+}
+
+.casino-marquee-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  background: repeating-linear-gradient(to bottom, var(--c-ink1) 0 3px, var(--c-ink0) 3px 6px);
+  box-shadow: inset 0 0 0 3px var(--c-ink0);
+}
+
+.casino-marquee-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.casino-name {
+  font-family: var(--font-num);
+  font-size: 30px;
+  line-height: 0.9;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-gold3);
+  text-shadow:
+    0 3px 0 var(--c-gold1),
+    0 6px 0 var(--c-ink0);
+  white-space: nowrap;
+}
+
+.casino-tagline {
+  margin-top: 8px;
+  font-family: var(--font-caps);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-pink3);
+  white-space: nowrap;
+}
+
+/* --- Tabs and wallet ------------------------------------------------------- */
+
+.casino-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.casino-tabs {
+  display: flex;
+  gap: 3px;
+}
+
+.casino-tab {
+  padding: 8px 12px 6px;
+  border: 0;
+  font-family: var(--font-num);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: var(--c-ink3);
+  box-shadow:
+    inset 3px 3px 0 var(--c-ink4),
+    0 0 0 3px var(--c-ink0);
+  margin: 3px 3px 0;
+  cursor: pointer;
+}
+
+.casino-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.casino-tab[aria-selected="true"] {
+  color: var(--c-ink0);
+  background: var(--c-gold3);
+  box-shadow:
+    inset 3px 3px 0 var(--c-gold4),
+    inset -3px 0 0 var(--c-gold2),
+    0 0 0 3px var(--c-ink0);
+}
+
+.casino-tab:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.casino-tab:focus-visible {
+  outline: 3px solid var(--c-gold3);
+  outline-offset: 3px;
+}
+
+.casino-wallet {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.casino-wallet-money {
+  font-family: var(--font-num);
+  font-size: 24px;
+  line-height: 1;
+  color: var(--money);
+}
+
+.casino-wallet-net {
+  font-family: var(--font-num);
+  font-size: 18px;
+  color: var(--c-red3);
+}
+
+.casino-wallet-net[data-up] {
+  color: var(--income);
+}
+
+/* --- The felt -------------------------------------------------------------- */
+
+.casino-game {
+  display: flex;
+  flex-direction: column;
+}
+
+.casino-felt {
+  --rail: 15px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: calc(var(--rail) + 9px);
+  background-color: var(--c-green1);
+  /* A sparse dither: felt nap. */
+  /* Felt nap: a sparse grid of single dark pixels. */
+  background-image:
+    conic-gradient(from 90deg at 3px 3px, transparent 75%, rgb(15 63 54 / 0.75) 0),
+    conic-gradient(from 90deg at 3px 3px, transparent 75%, rgb(15 63 54 / 0.45) 0);
+  background-size: 12px 12px, 12px 12px;
+  background-position: 0 0, 6px 6px;
+  box-shadow:
+    inset 0 0 0 3px var(--c-ink0),
+    inset 3px 3px 0 3px var(--c-wood3),
+    inset 0 0 0 9px var(--c-wood2),
+    inset -3px -3px 0 9px var(--c-wood1),
+    inset 0 0 0 12px var(--c-wood1),
+    inset 0 0 0 15px var(--c-ink0),
+    inset 0 3px 0 18px var(--c-green0);
+}
+
+/* The felt itself is lighter than its dither: a lit table. */
+.casino-felt::before {
+  content: "";
+  position: absolute;
+  inset: var(--rail);
+  background: radial-gradient(ellipse at 50% 40%, rgb(51 176 97 / 0.55), transparent 70%);
+  pointer-events: none;
+}
+
+.casino-felt > * {
+  position: relative;
+}
+
+.casino-felt[data-mood="win"],
+.casino-felt[data-mood="big"] {
+  animation: casino-glow-win 0.9s steps(1) 2;
+}
+
+.casino-felt[data-mood="lose"] {
+  animation: casino-glow-lose 0.5s steps(1) 1;
+}
+
+@keyframes casino-glow-win {
+  0%,
+  50% {
+    box-shadow:
+      inset 0 0 0 3px var(--c-ink0),
+      inset 0 0 0 9px var(--c-gold3),
+      inset 0 0 0 12px var(--c-gold2),
+      inset 0 0 0 15px var(--c-ink0),
+      inset 0 3px 0 18px var(--c-green0);
+  }
+}
+
+@keyframes casino-glow-lose {
+  0% {
+    box-shadow:
+      inset 0 0 0 3px var(--c-ink0),
+      inset 0 0 0 9px var(--c-red2),
+      inset 0 0 0 12px var(--c-red1),
+      inset 0 0 0 15px var(--c-ink0),
+      inset 0 3px 0 18px var(--c-green0);
+  }
+}
+
+/* --- Blackjack ------------------------------------------------------------- */
+
+.casino-felt-bj {
+  min-height: 330px;
+  justify-content: space-between;
+}
+
+.casino-shoe {
+  position: absolute;
+  top: calc(var(--rail) + 6px);
+  right: calc(var(--rail) + 6px);
+  width: 46px;
+  height: 60px;
+}
+
+.casino-shoe .pixel-icon {
+  position: absolute;
+  filter: drop-shadow(3px 0 0 var(--c-green0));
+}
+
+.casino-shoe .pixel-icon:nth-child(1) { top: 0; left: 0; }
+.casino-shoe .pixel-icon:nth-child(2) { top: 2px; left: 3px; }
+.casino-shoe .pixel-icon:nth-child(3) { top: 4px; left: 6px; }
+
+.casino-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.casino-seat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-caps);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-green4);
+  text-shadow: 0 2px 0 var(--c-green0);
+}
+
+.casino-total {
+  min-width: 26px;
+  padding: 3px 5px 1px;
+  font-family: var(--font-num);
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 0;
+  color: var(--c-paper2);
+  background: var(--c-ink1);
+  box-shadow: 0 0 0 3px var(--c-ink0), inset 0 -3px 0 var(--c-ink0);
+  text-shadow: none;
+}
+
+.casino-total[data-bust] {
+  color: var(--c-ink0);
+  background: var(--c-red2);
+}
+
+.casino-hand {
+  display: flex;
+  justify-content: center;
+  min-height: 81px;
+}
+
+.casino-hand-slot {
+  width: 57px;
+  height: 81px;
+  box-shadow: inset 0 0 0 3px var(--c-green0);
+  background: repeating-linear-gradient(45deg, transparent 0 6px, rgb(15 63 54 / 0.4) 6px 9px);
+}
+
+.casino-card {
+  display: block;
+  filter: drop-shadow(3px 3px 0 rgb(11 10 20 / 0.45));
+}
+
+.casino-card + .casino-card {
+  margin-left: -12px;
+}
+
+.casino-hand[data-count="5"] .casino-card + .casino-card,
+.casino-hand[data-count="6"] .casino-card + .casino-card,
+.casino-hand[data-count="7"] .casino-card + .casino-card,
+.casino-hand[data-count="8"] .casino-card + .casino-card {
+  margin-left: -30px;
+}
+
+.casino-card[data-motion="deal"] {
+  animation: casino-deal 240ms steps(5) both;
+}
+
+.casino-card[data-motion="flip"] {
+  animation: casino-flip 240ms steps(4) both;
+}
+
+@keyframes casino-deal {
+  from {
+    transform: translate(120px, -70px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+}
+
+@keyframes casino-flip {
+  from {
+    transform: scaleX(0.1);
+  }
+  50% {
+    transform: scaleX(0.5) translateY(-6px);
+  }
+}
+
+.casino-middle {
+  min-height: 116px;
+  display: grid;
+  place-items: center;
+}
+
+.casino-print {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  pointer-events: none;
+}
+
+.casino-print-main {
+  font-family: var(--font-num);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-gold3);
+  text-shadow: 0 3px 0 var(--c-green0);
+  white-space: nowrap;
+}
+
+.casino-print-sub {
+  font-family: var(--font-caps);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-green3);
+}
+
+.casino-print-sub::before,
+.casino-print-sub::after {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin: 0 8px;
+  vertical-align: middle;
+  background: var(--c-green3);
+}
+
+.casino-seat-player {
+  gap: 8px;
+}
+
+.casino-seat-foot {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: var(--s2);
 }
 
-.casino-note {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-soft);
+/* --- Chips ----------------------------------------------------------------- */
+
+.casino-spot {
+  display: inline-flex;
+  align-items: flex-end;
 }
 
-.casino-result {
-  margin: 0;
-  font-weight: 700;
-  color: var(--danger);
+.casino-stack {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 8px;
 }
 
-.casino-result[data-won="true"] {
-  color: var(--income);
+/* Chips piled bottom to top, each 2 art pixels above the last. */
+.casino-stack-chips {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 36px;
+  filter: drop-shadow(3px 3px 0 rgb(11 10 20 / 0.45));
+}
+
+.casino-stack-chip + .casino-stack-chip {
+  margin-bottom: -30px;
+}
+
+.casino-stack-empty {
+  width: 36px;
+  height: 36px;
+  box-shadow: inset 0 0 0 3px var(--c-green0);
+}
+
+.casino-stack-label {
+  padding: 3px 6px 1px;
+  font-family: var(--font-num);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--c-gold4);
+  background: var(--c-ink1);
+  box-shadow: 0 0 0 3px var(--c-ink0);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Result banner --------------------------------------------------------- */
+
+.casino-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: min(86%, 300px);
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 12px 10px;
+  text-align: center;
+  cursor: default;
+  --b-bg: var(--c-ink2);
+  --b-hi: var(--c-ink4);
+  --b-text: var(--c-paper2);
+  background: var(--b-bg);
+  box-shadow:
+    0 0 0 3px var(--c-ink0),
+    inset 3px 3px 0 var(--b-hi),
+    inset -3px -3px 0 rgb(11 10 20 / 0.35),
+    6px 6px 0 3px rgb(11 10 20 / 0.5);
+  animation: casino-pop 300ms steps(3) both;
+}
+
+.casino-banner[data-mood="win"] {
+  --b-bg: var(--c-green2);
+  --b-hi: var(--c-green3);
+  --b-text: var(--c-ink0);
+}
+
+.casino-banner[data-mood="big"] {
+  --b-bg: var(--c-gold3);
+  --b-hi: var(--c-gold4);
+  --b-text: var(--c-ink0);
+}
+
+.casino-banner[data-mood="lose"] {
+  --b-bg: var(--c-red1);
+  --b-hi: var(--c-red2);
+  --b-text: var(--c-paper2);
+}
+
+.casino-middle .casino-banner {
+  position: static;
+  transform: none;
+  animation-name: casino-pop-here;
+}
+
+@keyframes casino-pop-here {
+  from {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes casino-pop {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  60% {
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+.casino-banner-title {
+  font-family: var(--font-num);
+  font-size: 34px;
+  line-height: 0.9;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--b-text);
+}
+
+.casino-banner-amount {
+  font-family: var(--font-num);
+  font-size: 26px;
+  line-height: 1;
+  padding: 3px 10px 1px;
+  color: var(--c-gold3);
+  background: var(--c-ink0);
+}
+
+.casino-banner[data-mood="lose"] .casino-banner-amount {
+  color: var(--c-red3);
+}
+
+.casino-banner[data-mood="push"] .casino-banner-amount {
+  color: var(--c-paper1);
+}
+
+.casino-banner-quip {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--b-text);
+  opacity: 0.85;
+}
+
+/* --- Rail: bet and actions ------------------------------------------------- */
+
+.casino-stake-note {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  color: var(--c-ink0);
+  background: var(--c-gold3);
+  box-shadow: 0 0 0 3px var(--c-ink0);
+}
+
+.casino-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: 3px;
+  padding: var(--s3) var(--s2) var(--s2);
+  background: var(--c-ink1);
+  box-shadow:
+    inset 0 3px 0 var(--c-ink0),
+    inset 0 6px 0 var(--c-wood1);
+}
+
+.casino-bet {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.casino-bet-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 130px;
+}
+
+.casino-bet-input {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 3px;
+  padding: 2px 8px 0;
+  min-height: 34px;
+  font-family: var(--font-num);
+  font-size: 22px;
+  color: var(--money);
+}
+
+.casino-bet-input input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+.casino-bet-input:focus-within {
+  outline: 3px solid var(--c-gold3);
+  outline-offset: 3px;
+}
+
+.casino-bet input:disabled {
+  color: var(--text-faint);
+}
+
+.casino-quick {
+  display: flex;
+  gap: 3px;
+}
+
+.casino-actions {
+  display: flex;
+  gap: var(--s2);
+}
+
+.casino-actions .btn {
+  flex: 1;
+}
+
+.casino-fine {
+  margin: 0;
+  font-family: var(--font-caps);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* --- Roulette -------------------------------------------------------------- */
+
+.casino-felt-rl {
+  --rail: 12px;
+  padding: calc(var(--rail) + 8px);
+}
+
+.casino-wheel-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+}
+
+.casino-wheel-frame {
+  position: relative;
+  flex: none;
+  filter: drop-shadow(4px 4px 0 rgb(11 10 20 / 0.45));
+}
+
+.casino-wheel {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* A gold marker over the top of the wheel. */
+.casino-wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%);
+  background: var(--c-gold3);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);
+  box-shadow: inset 0 -3px 0 var(--c-gold1);
+}
+
+.casino-readout {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+}
+
+.casino-plaque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 74px;
+  margin: 3px;
+  padding: 6px;
+  background: var(--c-ink1);
+}
+
+.casino-plaque[data-color="red"] { background: var(--c-red1); }
+.casino-plaque[data-color="black"] { background: var(--c-ink0); }
+.casino-plaque[data-color="green"] { background: var(--c-green1); }
+
+.casino-plaque-num {
+  font-family: var(--font-num);
+  font-size: 50px;
+  line-height: 0.85;
+  color: var(--c-paper2);
+  text-shadow: 0 3px 0 var(--c-ink0);
+}
+
+.casino-plaque-sub,
+.casino-plaque-spin {
+  font-family: var(--font-caps);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-paper1);
+}
+
+.casino-plaque-spin {
+  font-size: 11px;
+  color: var(--c-gold3);
+}
+
+.casino-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.casino-history li {
+  min-width: 20px;
+  padding: 2px 2px 0;
+  font-family: var(--font-num);
+  font-size: 15px;
+  line-height: 1;
+  text-align: center;
+  color: var(--c-paper2);
+  box-shadow: inset 0 -2px 0 rgb(11 10 20 / 0.5);
+}
+
+.casino-history li:first-child {
+  outline: 2px solid var(--c-gold3);
+}
+
+.casino-history li[data-color="red"] { background: var(--c-red2); }
+.casino-history li[data-color="black"] { background: var(--c-ink1); }
+.casino-history li[data-color="green"] { background: var(--c-green2); }
+
+.casino-history .casino-history-empty {
+  font-family: var(--font-caps);
+  font-size: 9px;
+  padding: 4px 6px 3px;
+  color: var(--c-green3);
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--c-green0);
+}
+
+.casino-board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.casino-numbers {
+  display: grid;
+  grid-template-columns: 1.15fr repeat(12, 1fr);
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: row;
+  gap: 2px;
+  padding: 2px;
+  background: var(--c-paper1);
+  box-shadow: 0 0 0 3px var(--c-ink0);
+}
+
+.casino-numbers .casino-cell-zero {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+}
+
+.casino-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 0 0;
+  border: 0;
+  font-family: var(--font-num);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--c-paper2);
+  background: var(--c-green1);
+  cursor: pointer;
+}
+
+.casino-cell[data-color="red"] { background: var(--c-red2); }
+.casino-cell[data-color="black"] { background: var(--c-ink1); }
+.casino-cell[data-color="green"] { background: var(--c-green2); }
+
+.casino-cell:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--c-gold4);
+}
+
+.casino-cell:focus-visible {
+  outline: 3px solid var(--c-gold3);
+  outline-offset: 0;
+  z-index: 2;
+}
+
+.casino-cell:disabled {
+  cursor: default;
+}
+
+.casino-cell[data-picked] {
+  box-shadow: inset 0 0 0 3px var(--c-gold3);
+}
+
+.casino-cell[data-hit] {
+  animation: casino-hit 0.42s steps(1) 6;
+  box-shadow: inset 0 0 0 3px var(--c-paper2);
+  z-index: 1;
+}
+
+@keyframes casino-hit {
+  50% {
+    color: var(--c-ink0);
+    background: var(--c-gold4);
+  }
+}
+
+.casino-cell-chip {
+  position: absolute;
+  right: -6px;
+  top: -8px;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(2px 2px 0 rgb(11 10 20 / 0.5));
+}
+
+.casino-outside {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
+  background: var(--c-paper1);
+  box-shadow: 0 0 0 3px var(--c-ink0);
+}
+
+.casino-cell-out {
+  min-height: 36px;
+  font-size: 18px;
+  text-transform: uppercase;
+  background: var(--c-green1);
+}
+
+.casino-odds {
+  font-family: var(--font-caps);
+  font-size: 8px;
+  color: var(--c-green4);
+}
+
+.casino-diamond {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: var(--c-red2);
+}
+
+.casino-diamond[data-kind="black"] {
+  background: var(--c-ink0);
+}
+
+.casino-board-note {
+  margin: 0;
+  font-family: var(--font-caps);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--c-green4);
+}
+
+/* --- Narrow windows -------------------------------------------------------- */
+
+@container casino (max-width: 360px) {
+  .casino-name {
+    font-size: 24px;
+  }
+  .casino-marquee-inner {
+    gap: var(--s2);
+    padding: var(--s2);
+  }
+  .casino-print-main {
+    font-size: 19px;
+  }
+  .casino-cell {
+    font-size: 14px;
+    min-height: 26px;
+  }
+  .casino-cell-out {
+    font-size: 15px;
+    gap: 3px;
+  }
+  .casino-odds {
+    display: none;
+  }
+  .casino-wallet-money {
+    font-size: 20px;
+  }
+}
+
+@container casino (max-width: 300px) {
+  .casino-card .pixel-icon {
+    width: 38px;
+    height: 54px;
+  }
+  .casino-hand {
+    min-height: 54px;
+  }
+  .casino-hand-slot {
+    width: 38px;
+    height: 54px;
+  }
+  .casino-card + .casino-card {
+    margin-left: -14px;
+  }
+}
+
+/* Wide windows: the wheel beside the board. */
+@container casino (min-width: 720px) {
+  .casino-felt-rl {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--s4);
+  }
+  .casino-felt-rl .casino-wheel-area {
+    flex-direction: column;
+    flex: none;
+    width: 300px;
+  }
+  .casino-felt-rl .casino-readout {
+    width: 100%;
+  }
+  .casino-board {
+    flex: 1;
+  }
+}
+
+/* --- Reduced motion -------------------------------------------------------- */
+
+.casino[data-motion="reduced"] .casino-bulbs,
+.casino[data-motion="reduced"] .casino-card,
+.casino[data-motion="reduced"] .casino-banner,
+.casino[data-motion="reduced"] .casino-felt,
+.casino[data-motion="reduced"] .casino-cell {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casino-bulbs,
+  .casino-card,
+  .casino-banner,
+  .casino-felt,
+  .casino-cell {
+    animation: none !important;
+  }
 }
