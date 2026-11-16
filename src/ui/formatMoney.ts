@@ -1,4 +1,4 @@
-const UNITS = ["", "K", "M", "B", "T", "Qa", "Qi"];
+const UNITS = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
 
 /** Money in short form: $999, $1.2K, $3.4M. Rounds down, so it never overstates. */
 export function formatMoney(amount: number): string {

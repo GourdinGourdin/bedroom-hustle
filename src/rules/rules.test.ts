@@ -257,6 +257,12 @@ describe("saving and loading", () => {
     expect(loadGame(balance, JSON.stringify(oldSave))).toEqual(createGame());
   });
 
+  it("discards a version-two save, which had passive income, for a new game", () => {
+    const save = JSON.parse(saveGame(advance(balance, started(), 14)));
+    const oldSave = { version: 2, state: { ...save.state, stageIndex: 1, money: 500, passiveIncomePerSecond: 30 } };
+    expect(loadGame(balance, JSON.stringify(oldSave))).toEqual(createGame());
+  });
+
   it("keeps unlocked gigs across a save", () => {
     const unlocked = applyAction(balance, withMoney(25), { type: "unlockGig", gigId: "logo" });
     const game = loadGame(balance, saveGame(unlocked));
@@ -551,10 +557,18 @@ describe("skills", () => {
       name: "Test code",
       payoutBoostPerLevel: 1,
       affects: [
-        { gigId: "logo", name: "Test logo", payout: 100, nextPayout: 150 },
-        { gigId: "app", name: "Test app", payout: 800, nextPayout: 1200 },
+        { gigId: "logo", name: "Test logo", payout: 100, nextPayout: 200 },
+        { gigId: "app", name: "Test app", payout: 800, nextPayout: 1600 },
       ],
     });
+  });
+
+  it("compound: each level multiplies the payout again", () => {
+    let game = level(withMoney(200), "words");
+    game = level(game, "words");
+    game = level(game, "words");
+    // post: 5 * 1.5^3
+    expect(readGame(balance, game).gigs[0]?.payout).toBeCloseTo(16.875);
   });
 
   it("keep their levels across a save and reload", () => {
@@ -886,10 +900,10 @@ describe("offline earnings", () => {
   });
 });
 
-/** A game on the second stage with `money` left over, reached through the first stage's goal. */
-const onSecondStage = (passiveAgents = 0) => {
+/** A game on the second stage, reached through the first stage's goal with `agents` post agents and money to spare. */
+const onSecondStage = (agents = 0) => {
   let game: GameState = { ...createGame(), money: 10_000 };
-  for (let i = 0; i < passiveAgents; i++) game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+  for (let i = 0; i < agents; i++) game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
   for (const itemId of ["lamp", "sofa", "office"]) game = applyAction(balance, game, { type: "buyLifestyle", itemId });
   return game;
 };
@@ -909,11 +923,11 @@ describe("stages", () => {
     expect(view.gigs.map((gig) => gig.id)).toEqual(["post", "logo", "app"]);
   });
 
-  it("move the player to the next stage when the stage goal is bought, keeping the money left", () => {
+  it("move the player to the next stage when the stage goal is bought, with no money left over", () => {
     const view = readGame(balance, buyAll(rich(100)));
     expect(view.stage).toMatchObject({ id: "second", index: 1, last: true });
     expect(view.stage.labels.automation).toBe("Employees");
-    expect(view.money).toBe(40);
+    expect(view.money).toBe(0);
     expect(view.gameComplete).toBe(false);
     expect(view.showEndScreen).toBe(false);
   });
@@ -940,53 +954,28 @@ describe("stages", () => {
     game = applyAction(balance, game, { type: "tap" });
     game = advance(balance, game, 3);
     // Tap strength 2 plus 3 seconds finishes the 5-second deal once.
-    expect(readGame(balance, game).money).toBe(140);
+    expect(readGame(balance, game).money).toBe(100);
   });
 
-  it("turn the finished stage's agent income into passive income", () => {
+  it("leave the finished stage's agents behind: no income until the new stage earns some", () => {
     const game = onSecondStage(2);
     const view = readGame(balance, game);
-    // Two post agents: 2 x 5 / 10 = 1 per second.
-    expect(view.passiveIncomePerSecond).toBe(1);
+    expect(view.money).toBe(0);
     expect(view.agentIncomePerSecond).toBe(0);
-    expect(view.incomePerSecond).toBe(1);
+    expect(view.incomePerSecond).toBe(0);
     expect(view.stats.agentsOwned).toBe(0);
     expect(view.stats.stagesCompleted).toBe(1);
+    expect(readGame(balance, advance(balance, game, 60)).money).toBe(0);
+    expect(readGame(balance, advanceAway(balance, game, 60)).money).toBe(0);
   });
 
-  it("fix passive income at what the agents earned when the stage was left, with skills and equipment", () => {
-    let game: GameState = rich(10_000);
-    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
-    game = applyAction(balance, game, { type: "levelSkill", skillId: "words" });
-    game = applyAction(balance, game, { type: "buyEquipment", equipmentId: "mouse" });
-    game = buyAll(game);
-    // One post agent at 7.5 per completion every 5 seconds.
-    expect(readGame(balance, game).passiveIncomePerSecond).toBe(1.5);
-  });
-
-  it("pay passive income over time, counted in money earned", () => {
-    const start = onSecondStage(2);
-    const before = readGame(balance, start);
-    const after = readGame(balance, advance(balance, start, 30));
-    expect(after.money - before.money).toBe(30);
-    expect(after.stats.moneyEarned - before.stats.moneyEarned).toBe(30);
-    expect(after.stats.gigsCompleted).toBe(before.stats.gigsCompleted);
-  });
-
-  it("pay passive income while away, up to the offline cap", () => {
-    const start = onSecondStage(2);
-    const money = readGame(balance, start).money;
-    expect(readGame(balance, advanceAway(balance, start, 40)).money).toBe(money + 40);
-    expect(readGame(balance, advanceAway(balance, start, 100_000)).money).toBe(money + 100);
-  });
-
-  it("add each finished stage's income to passive income, alongside the new stage's agents", () => {
-    let game = onSecondStage(2);
+  it("count only the new stage's own automation as income", () => {
+    let game = { ...onSecondStage(2), money: 100 };
     game = applyAction(balance, game, { type: "buyAgent", gigId: "deal" });
     const view = readGame(balance, game);
-    // One deal employee: 100 / 5 = 20 per second, plus 1 passive.
+    // One deal employee: 100 / 5 = 20 per second, nothing from the first stage.
     expect(view.agentIncomePerSecond).toBe(20);
-    expect(view.incomePerSecond).toBe(21);
+    expect(view.incomePerSecond).toBe(20);
     expect(view.gigs[0]?.agentIncomePerSecond).toBe(20);
   });
 
@@ -1026,7 +1015,7 @@ describe("stages", () => {
     expect(loaded).toEqual(game);
     const view = readGame(balance, loaded);
     expect(view.stage.id).toBe("second");
-    expect(view.passiveIncomePerSecond).toBe(1);
+    expect(view.incomePerSecond).toBe(0);
     expect(view.currentGig).toMatchObject({ id: "deal", progress: 0.4 });
   });
 

@@ -25,7 +25,7 @@ const MIN_SUMMARY_SECONDS = 30;
 /** When the save was written, in epoch milliseconds: the moment the player left. */
 const SAVED_AT_KEY = "ai-game.savedAt";
 
-/** What automation and passive income earned during the player's last time away. */
+/** What automation earned during the player's last time away. */
 export interface AwaySummary {
   /** How long the player was away, uncapped. */
   seconds: number;

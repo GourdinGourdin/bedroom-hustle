@@ -2,10 +2,10 @@ import type { StageBalance } from "../../rules/rules";
 
 /**
  * The Room stage's economy: version one's bedroom. Names are the satirical
- * ones the author approved in version one; numbers were retuned in ticket 07
- * (five times version one's scale) because the player now arrives with money
- * and passive income from the Screen stage. Tuned with the other stages by
- * prototype/economy/play-game.ts.
+ * ones the author approved in version one.
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * (ticket playtest-1/04): the stage starts from $0 and takes its target
+ * length; check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "room",
@@ -26,28 +26,28 @@ export const balance: StageBalance = {
   agentCostGrowth: 1.15,
   gigs: [
     { id: "blog", name: 'Write a "thought leadership" post', unlockPrice: 0, durationSeconds: 2, payout: 5, agentBaseCost: 50 },
-    { id: "logo", name: "Generate a logo, bill it as branding", unlockPrice: 300, durationSeconds: 5, payout: 40, agentBaseCost: 400 },
-    { id: "chatbot", name: "Give the corner shop a chatbot", unlockPrice: 3000, durationSeconds: 10, payout: 250, agentBaseCost: 3500 },
-    { id: "spreadsheet", name: 'Rename a spreadsheet "AI pipeline"', unlockPrice: 30_000, durationSeconds: 20, payout: 1800, agentBaseCost: 35_000 },
-    { id: "wrapper", name: "Ship a wrapper app, call it a platform", unlockPrice: 300_000, durationSeconds: 40, payout: 12_000, agentBaseCost: 350_000 },
+    { id: "logo", name: "Generate a logo, bill it as branding", unlockPrice: 150, durationSeconds: 5, payout: 40, agentBaseCost: 200 },
+    { id: "chatbot", name: "Give the corner shop a chatbot", unlockPrice: 61_000, durationSeconds: 10, payout: 1_400, agentBaseCost: 74_000 },
+    { id: "spreadsheet", name: 'Rename a spreadsheet "AI pipeline"', unlockPrice: 540_000, durationSeconds: 20, payout: 8_300, agentBaseCost: 660_000 },
+    { id: "wrapper", name: "Ship a wrapper app, call it a platform", unlockPrice: 2_900_000, durationSeconds: 40, payout: 42_000, agentBaseCost: 3_600_000 },
   ],
   skills: [
-    { id: "prompting", name: "Prompt whispering", baseCost: 120, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["blog", "logo"] },
-    { id: "coding", name: "Vibe coding", baseCost: 2000, costGrowth: 1.15, payoutBoostPerLevel: 0.05, affects: ["chatbot", "spreadsheet", "wrapper"] },
-    { id: "sales", name: "Personal brand", baseCost: 750, costGrowth: 1.15, payoutBoostPerLevel: 0.02, affects: ["blog", "logo", "chatbot", "spreadsheet", "wrapper"] },
+    { id: "prompting", name: "Prompt whispering", baseCost: 87, costGrowth: 1.2455, payoutBoostPerLevel: 0.05, affects: ["blog", "logo"] },
+    { id: "coding", name: "Vibe coding", baseCost: 11_000, costGrowth: 1.2455, payoutBoostPerLevel: 0.05, affects: ["chatbot", "spreadsheet", "wrapper"] },
+    { id: "sales", name: "Personal brand", baseCost: 600, costGrowth: 1.0932, payoutBoostPerLevel: 0.02, affects: ["blog", "logo", "chatbot", "spreadsheet", "wrapper"] },
   ],
   equipment: [
-    { id: "keyboard", name: "RGB keyboard (it's faster)", price: 750, speedMultiplier: 1.25 },
-    { id: "monitor", name: "Second monitor for dashboards", price: 7500, speedMultiplier: 1.5 },
-    { id: "laptop", name: 'Laptop with "AI" on the box', price: 60_000, speedMultiplier: 2 },
-    { id: "gpu", name: "GPU from a retired crypto bro", price: 400_000, speedMultiplier: 2.5 },
-    { id: "rig", name: "Liquid-cooled rig that heats the room", price: 700_000, speedMultiplier: 3 },
+    { id: "keyboard", name: "RGB keyboard (it's faster)", price: 28_000, speedMultiplier: 1.25 },
+    { id: "monitor", name: "Second monitor for dashboards", price: 260_000, speedMultiplier: 1.5 },
+    { id: "laptop", name: 'Laptop with "AI" on the box', price: 1_700_000, speedMultiplier: 2 },
+    { id: "gpu", name: "GPU from a retired crypto bro", price: 4_500_000, speedMultiplier: 2.5 },
+    { id: "rig", name: "Liquid-cooled rig that heats the room", price: 7_000_000, speedMultiplier: 3 },
   ],
   lifestyle: [
-    { id: "chair", name: "Gaming chair (it's ergonomic)", price: 500 },
-    { id: "coffee", name: "Espresso machine (business expense)", price: 7500 },
-    { id: "standing-desk", name: "Standing desk (used sitting)", price: 100_000 },
-    { id: "plant", name: "Plant that is still alive", price: 1_200_000 },
-    { id: "office", name: "Rent an office", price: 3_000_000 },
+    { id: "chair", name: "Gaming chair (it's ergonomic)", price: 29_000 },
+    { id: "coffee", name: "Espresso machine (business expense)", price: 200_000 },
+    { id: "standing-desk", name: "Standing desk (used sitting)", price: 1_200_000 },
+    { id: "plant", name: "Plant that is still alive", price: 11_000_000 },
+    { id: "office", name: "Rent an office", price: 110_000_000 },
   ],
 };

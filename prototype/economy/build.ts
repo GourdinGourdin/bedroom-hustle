@@ -1,0 +1,233 @@
+// PROTOTYPE - the balance builder. Builds one stage's prices and payouts by
+// construction, so every purchase pays back in step with the rest and the
+// stage takes its target length (targets.ts) for the keen simulated player
+// (sim.ts). Prints the result, and with --write puts it into the stage's
+// src/stages/<id>/balance.ts.
+//
+//   npx rolldown prototype/economy/build.ts --file /tmp/build.mjs --platform node
+//   node /tmp/build.mjs <stage id> [--write]
+//
+// What it keeps from balance.ts: names, gig durations, equipment speeds,
+// skill boosts and which gigs they affect, the opening (the first two gigs
+// and their automation), and the order of the ladder (items sorted by their
+// current price). Everything else is rebuilt:
+//
+// 1. The engine. Skills compound (each level multiplies payouts by
+//    1 + boost) and a level costs (1 + boost)^SKILL_EXPONENT times the one
+//    before; automation costs AGENT_COST_GROWTH times the one before. With
+//    only the opening and the skills, payback times rise smoothly through the
+//    stage; the exponent sets how fast.
+// 2. The ladder. Every other gig, skill and equipment item gets a time in the
+//    stage, in ladder order, evenly from FIRST_ITEM_AT to LAST_ITEM_AT of the
+//    target length. Playing the stage up to that time gives the player's
+//    income I and the payback P he is accepting then (the median of his last
+//    purchases). The item is priced at P times the income it adds then: so
+//    its payback when it arrives equals everything else's. A gig's payout is
+//    set so its first automation adds TIER_GAIN of the income then.
+// 3. The pace. Lifestyle items earn nothing: the four before the goal are
+//    priced at IMPULSE seconds of income at 1/5 to 4/5 of the stage, so they
+//    are bought then; the goal is priced so the stage takes its target length.
+// 4. The exponent: --exponent=<x> sets it; without it, it is searched so the
+//    last purchase before the goal pays back in about GOAL_PAYBACK. The
+//    shipped stages use 4 (Screen) and 4.5 (Room, Office, World).
+
+import { gameBalance } from "../../src/stages/gameBalance.ts";
+import type { Action, GameState, StageBalance } from "../../src/rules/rules.ts";
+import { KEEN, TRACE_SECONDS, check, clock, incomeOf, money, playStage, trialOf } from "./sim.ts";
+import {
+  AGENT_COST_GROWTH,
+  FIRST_ITEM_AT,
+  GOAL_PAYBACK,
+  LAST_ITEM_AT,
+  TIER_GAIN,
+  UNLOCK_SHARE,
+  targetMinutes,
+} from "./targets.ts";
+import { writeBalance } from "./write.ts";
+
+/** Rounds a price to two significant figures, so the tables stay readable. */
+export function nice(x: number): number {
+  if (x <= 0) return x;
+  const p = 10 ** (Math.floor(Math.log10(x)) - 1);
+  return Math.round(x / p) * p;
+}
+
+const NEVER = 1e300;
+/** A price that is as good as free but still a price (a gig priced 0 is open from the start). */
+const FREE = 1e-9;
+
+type Slot = { kind: "unlock" | "skill" | "equipment"; id: string };
+
+/** The items placed on the ladder, in ladder order: everything but the opening and the lifestyle. */
+function ladder(base: StageBalance): Slot[] {
+  const items = [
+    ...base.gigs.slice(2).map((g) => ({ kind: "unlock" as const, id: g.id, price: g.unlockPrice })),
+    ...base.skills.map((k) => ({ kind: "skill" as const, id: k.id, price: k.baseCost })),
+    ...base.equipment.map((e) => ({ kind: "equipment" as const, id: e.id, price: e.price })),
+  ];
+  const order = items.sort((a, b) => a.price - b.price).map(({ kind, id }) => ({ kind, id }) as Slot);
+  // A skill earns nothing until a gig it raises is open: it comes after the
+  // first such gig when all of them are on the ladder.
+  const opening = base.gigs.slice(0, 2).map((g) => g.id);
+  for (const skill of base.skills) {
+    if (skill.affects.some((id) => opening.includes(id))) continue;
+    const from = order.findIndex((x) => x.kind === "skill" && x.id === skill.id);
+    const firstGig = order.findIndex((x) => x.kind === "unlock" && skill.affects.includes(x.id));
+    if (firstGig > from) {
+      const [moved] = order.splice(from, 1);
+      order.splice(firstGig, 0, moved!);
+    }
+  }
+  return order;
+}
+
+/** The payback the player accepts at the end of a run: the median of his last purchases. */
+function acceptedPayback(paybacks: number[]): number {
+  const last = paybacks.slice(-9).sort((a, b) => a - b);
+  return last.length ? last[last.length >> 1]! : 30;
+}
+
+function setSlot(stage: StageBalance, slot: Slot, price: number, payout?: number): StageBalance {
+  if (slot.kind === "unlock") {
+    return {
+      ...stage,
+      gigs: stage.gigs.map((g) =>
+        g.id === slot.id
+          ? {
+              ...g,
+              unlockPrice: price === NEVER ? NEVER : nice(price * UNLOCK_SHARE),
+              agentBaseCost: price === NEVER ? NEVER : nice(price * (1 - UNLOCK_SHARE)),
+              payout: payout ?? g.payout,
+            }
+          : g,
+      ),
+    };
+  }
+  if (slot.kind === "skill") return { ...stage, skills: stage.skills.map((k) => (k.id === slot.id ? { ...k, baseCost: nice(price) } : k)) };
+  return { ...stage, equipment: stage.equipment.map((e) => (e.id === slot.id ? { ...e, price: nice(price) } : e)) };
+}
+
+function actionsFor(slot: Slot): Action[] {
+  if (slot.kind === "unlock") return [{ type: "unlockGig", gigId: slot.id }, { type: "buyAgent", gigId: slot.id }];
+  if (slot.kind === "skill") return [{ type: "levelSkill", skillId: slot.id }];
+  return [{ type: "buyEquipment", equipmentId: slot.id }];
+}
+
+/** The income an item adds in this state. */
+function gainOf(stage: StageBalance, state: GameState, slot: Slot): number {
+  const free = setSlot(stage, slot, FREE);
+  const { after } = trialOf(free, state, actionsFor(slot));
+  return incomeOf(free, after) - incomeOf(free, state);
+}
+
+function owns(stage: StageBalance, state: GameState, slot: Slot): boolean {
+  if (slot.kind === "unlock") return state.stage.unlockedGigIds.includes(slot.id);
+  if (slot.kind === "skill") return (state.stage.skillLevels[slot.id] ?? 0) > 0;
+  void stage;
+  return state.stage.equipmentIds.includes(slot.id);
+}
+
+function withLifestyle(stage: StageBalance, prices: number[]): StageBalance {
+  return { ...stage, lifestyle: stage.lifestyle.map((l, i) => ({ ...l, price: prices[i]! })) };
+}
+
+/** Bisection for the x in [lo, hi] where f crosses the target; f rising with x. */
+function solve(f: (x: number) => number, target: number, lo: number, hi: number, steps: number, log = false): number {
+  for (let i = 0; i < steps; i++) {
+    const mid = log ? Math.sqrt(lo * hi) : (lo + hi) / 2;
+    if (f(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+export function build(base: StageBalance, target: number, exponent: number): StageBalance {
+  const slots = ladder(base);
+  // The engine alone: the opening and compounding skills; the rest not yet for sale.
+  let stage: StageBalance = {
+    ...base,
+    agentCostGrowth: AGENT_COST_GROWTH,
+    skills: base.skills.map((k) => ({ ...k, costGrowth: +((1 + k.payoutBoostPerLevel) ** exponent).toFixed(4) })),
+    lifestyle: base.lifestyle.map((l) => ({ ...l, price: NEVER })),
+  };
+  for (const slot of slots) stage = slot.kind === "skill" ? { ...stage, skills: stage.skills.map((k) => (k.id === slot.id ? { ...k, baseCost: NEVER } : k)) } : setSlot(stage, slot, NEVER);
+
+  slots.forEach((slot, i) => {
+    const at = target * (FIRST_ITEM_AT + ((LAST_ITEM_AT - FIRST_ITEM_AT) * i) / Math.max(1, slots.length - 1));
+    const run = playStage(stage, KEEN, { at });
+    // The items before this one should be owned by now; any the player has
+    // not got to yet are given to him, so this one is priced as it will be met.
+    let state = run.state;
+    for (const earlier of slots.slice(0, i)) {
+      if (!owns(stage, state, earlier)) state = trialOf(setSlot(stage, earlier, FREE), state, actionsFor(earlier)).after;
+    }
+    const income = incomeOf(stage, state);
+    const payback = acceptedPayback(run.purchases.flatMap((p) => (p.payback === null ? [] : [p.payback])));
+    if (slot.kind === "unlock") {
+      // Payout so the first automation adds TIER_GAIN of the income: the gain is
+      // close to proportional to the payout, so two rounds settle it.
+      let payout = 1;
+      for (let round = 0; round < 3; round++) {
+        const trialStage = setSlot(stage, slot, FREE, payout);
+        const g = gainOf(trialStage, state, slot);
+        payout = (payout * TIER_GAIN * income) / Math.max(g, 1e-12);
+      }
+      payout = nice(payout);
+      const priced = setSlot(stage, slot, FREE, payout);
+      stage = setSlot(stage, slot, payback * gainOf(priced, state, slot), payout);
+    } else {
+      stage = setSlot(stage, slot, payback * gainOf(stage, state, slot));
+    }
+    if (process.env.DEBUG) console.log(i, slot.kind, slot.id, Math.round(at), "income", income.toPrecision(3), "payback", payback.toFixed(1));
+  });
+
+  // Pace: lifestyle markers from the income curve, the goal for the target length.
+  const n = base.lifestyle.length;
+  const trace = playStage(stage, KEEN, { at: target }).trace;
+  const incomeAt = (t: number) => trace[Math.min(trace.length - 1, Math.round(t / TRACE_SECONDS))]!;
+  const markers = base.lifestyle.slice(0, -1).map((_, i) => nice(KEEN.impulse * incomeAt(((i + 1) / n) * target)));
+  const withGoal = (goal: number) => withLifestyle(stage, [...markers, nice(goal)]);
+  const end = incomeAt(target);
+  const goal = solve((g) => playStage(withGoal(g)).seconds, target, end, end * 1e4, 30, true);
+  return withGoal(goal);
+}
+
+/** The payback of the last income purchase before the goal: about the final save. */
+function finalPayback(stage: StageBalance): number {
+  const ps = playStage(stage).purchases.filter((p) => p.payback !== null);
+  return ps.at(-1)?.payback ?? 0;
+}
+
+export function fitStage(base: StageBalance, depth: number): { exponent: number; stage: StageBalance } {
+  const target = targetMinutes(depth) * 60;
+  const exponent = solve((e) => finalPayback(build(base, target, e)), GOAL_PAYBACK, 1.2, 8, 12);
+  return { exponent, stage: build(base, target, exponent) };
+}
+
+const id = process.argv[2];
+if (id) {
+  const depth = gameBalance.stages.findIndex((s) => s.id === id);
+  const base = gameBalance.stages[depth];
+  if (!base) throw new Error(`No stage ${id}`);
+  const fixed = process.argv.find((a) => a.startsWith("--exponent="));
+  const target = targetMinutes(depth) * 60;
+  const { exponent, stage } = fixed
+    ? { exponent: Number(fixed.split("=")[1]), stage: build(base, target, Number(fixed.split("=")[1])) }
+    : fitStage(base, depth);
+  const run = playStage(stage);
+  const c = check(run);
+  console.log(`${base.name}: skill exponent ${exponent.toFixed(3)}, ${clock(run.seconds)} (target ${clock(target)}), ${run.purchases.length} purchases`);
+  console.log(
+    `  worst jump ${c.worstJump.ratio.toFixed(2)}x (${c.worstJump.later?.label} after ${c.worstJump.earlier?.label}), longest wait ${clock(c.longestWait.wait)} (${c.longestWait.label}), skipped ${run.skipped.join(", ") || "nothing"}`,
+  );
+  console.log(`  first automation ${clock(c.firstAgent)}, second gig ${clock(c.secondGig)}`);
+  for (const p of run.purchases) {
+    if (p.kind !== "agent" && !(p.kind === "skill" && run.purchases.find((q) => q.kind === "skill" && q.id === p.id) !== p)) {
+      console.log(`  ${clock(p.t)} ${p.payback === null ? "      " : clock(p.payback).padStart(6)} ${money(p.price).padEnd(9)} ${p.label}`);
+    }
+  }
+  if (process.argv.includes("--write")) {
+    writeBalance(`src/stages/${id}/balance.ts`, stage);
+    console.log(`  written to src/stages/${id}/balance.ts`);
+  }
+}

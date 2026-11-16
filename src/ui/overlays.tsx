@@ -16,18 +16,15 @@ export interface Transition {
   tagline: string;
   /** The name of the goal that was just bought. */
   goalName: string;
-  moneyCarried: number;
-  passiveGained: number;
-  passiveTotal: number;
 }
 
 /** Watches for the player reaching a new stage and describes the moment for the transition. */
 export function useStageTransition(view: GameView): { transition: Transition | null; dismissTransition: () => void } {
   const [transition, setTransition] = useState<Transition | null>(null);
-  const previous = useRef({ index: view.stage.index, passive: view.passiveIncomePerSecond, goalName: view.goal.name });
+  const previous = useRef({ index: view.stage.index, goalName: view.goal.name });
   useEffect(() => {
     const before = previous.current;
-    previous.current = { index: view.stage.index, passive: view.passiveIncomePerSecond, goalName: view.goal.name };
+    previous.current = { index: view.stage.index, goalName: view.goal.name };
     if (view.stage.index <= before.index) return;
     setTransition({
       stageId: view.stage.id,
@@ -36,11 +33,8 @@ export function useStageTransition(view: GameView): { transition: Transition | n
       name: view.stage.name,
       tagline: view.stage.tagline,
       goalName: before.goalName,
-      moneyCarried: view.money,
-      passiveGained: view.passiveIncomePerSecond - before.passive,
-      passiveTotal: view.passiveIncomePerSecond,
     });
-  }, [view.stage.index, view.stage.id, view.stage.count, view.stage.name, view.stage.tagline, view.money, view.passiveIncomePerSecond, view.goal.name]);
+  }, [view.stage.index, view.stage.id, view.stage.count, view.stage.name, view.stage.tagline, view.goal.name]);
   const dismissTransition = useCallback(() => setTransition(null), []);
   return { transition, dismissTransition };
 }
@@ -49,7 +43,8 @@ const BLINDS = 10;
 
 /**
  * Between stages: pixel blinds close over the old stage, the new stage's
- * title card shows what came along, and the blinds open on the new view.
+ * title card says the player starts again from nothing, and the blinds open
+ * on the new view.
  */
 export function StageTransition({
   transition,
@@ -97,18 +92,15 @@ export function StageTransition({
         <dl className="transition-carry">
           <div>
             <dt>
-              <PixelIcon sprite={COIN_ICON} scale={1} /> Money carried
+              <PixelIcon sprite={COIN_ICON} scale={1} /> Starting money
             </dt>
-            <dd className="money-text">{formatMoney(transition.moneyCarried)}</dd>
+            <dd className="money-text">{formatMoney(0)}</dd>
           </div>
           <div>
             <dt>
-              <PixelIcon sprite={INCOME_ICON} scale={1} /> Passive income
+              <PixelIcon sprite={INCOME_ICON} scale={1} /> Income
             </dt>
-            <dd className="income-text">
-              +{formatIncome(transition.passiveGained)}
-              {transition.passiveTotal > transition.passiveGained && <small> ({formatIncome(transition.passiveTotal)} total)</small>}
-            </dd>
+            <dd className="income-text">{formatIncome(0)}</dd>
           </div>
         </dl>
         <Button variant="primary" size="lg" onClick={finish} autoFocus>
@@ -135,7 +127,6 @@ export function EndScreen({ view, onDismiss }: { view: GameView; onDismiss: () =
           <Stat label="Money earned" value={formatMoney(stats.moneyEarned)} />
           <Stat label="Gigs completed" value={stats.gigsCompleted.toLocaleString("en-US")} />
           <Stat label="Stages finished" value={`${stats.stagesCompleted}/${view.stage.count}`} />
-          <Stat label="Passive income" value={formatIncome(view.passiveIncomePerSecond)} />
           <Stat label="Casino net" value={formatSignedMoney(stats.casinoNet)} />
         </dl>
         <Button variant="primary" size="lg" onClick={onDismiss} autoFocus>
@@ -155,7 +146,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** What automation and passive income earned while the player was away. */
+/** What automation earned while the player was away. */
 export function AwayDialog({
   away,
   offlineCapSeconds,

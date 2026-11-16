@@ -200,11 +200,6 @@ function AutomationTab({ view, stage, act }: TabProps) {
       {view.gigs.map((gig) => (
         <AutomationItem key={gig.id} gig={gig} stage={stage} view={view} act={act} />
       ))}
-      {view.passiveIncomePerSecond > 0 && (
-        <p className="side-note side-note-passive">
-          Finished stages still pay you {formatIncome(view.passiveIncomePerSecond)}.
-        </p>
-      )}
     </>
   );
 }

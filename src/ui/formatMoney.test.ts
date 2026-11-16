@@ -11,6 +11,9 @@ it.each([
   [3_400_000, "$3.4M"],
   [5_000_000_000, "$5B"],
   [2_500_000_000_000, "$2.5T"],
+  [4.2e18, "$4.2Qi"],
+  [7e24, "$7Sp"],
+  [1.5e33, "$1.5Dc"],
 ])("shows %d as %s", (amount, text) => {
   expect(formatMoney(amount)).toBe(text);
 });
