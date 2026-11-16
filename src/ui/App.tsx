@@ -5,7 +5,7 @@ import { useReducedMotion } from "./kit";
 import { AwayDialog, EndScreen, StageTransition, useStageTransition } from "./overlays";
 import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
-import { useGame } from "./useGame";
+import { newSeed, useGame } from "./useGame";
 
 /**
  * The shell: a HUD top bar, the current stage's view, and the tabbed side
@@ -19,6 +19,7 @@ export function App() {
   const { transition, dismissTransition } = useStageTransition(view);
   const { gains, recordPointer } = useGainFloats(view);
   const StageView = stage.View;
+  const runAgain = () => act({ type: "runAgain", seed: newSeed() });
 
   return (
     <div
@@ -27,7 +28,7 @@ export function App() {
       style={{ ["--stage-accent" as string]: PALETTE[stage.accent] }}
       onPointerDownCapture={recordPointer}
     >
-      <TopBar view={view} stage={stage} onReset={reset} />
+      <TopBar view={view} stage={stage} onReset={reset} onRunAgain={runAgain} />
       <main className="stage-area" aria-label={`${view.stage.name} stage`}>
         <StageView key={stage.id} view={view} act={act} reducedMotion={reducedMotion} />
       </main>
@@ -36,7 +37,7 @@ export function App() {
       <GainLayer gains={gains} reducedMotion={reducedMotion} />
       {transition && <StageTransition transition={transition} onDone={dismissTransition} reducedMotion={reducedMotion} />}
       {view.showEndScreen && !transition && (
-        <EndScreen view={view} onDismiss={() => act({ type: "dismissEndScreen" })} />
+        <EndScreen view={view} onDismiss={() => act({ type: "dismissEndScreen" })} onRunAgain={runAgain} />
       )}
       {away && !transition && <AwayDialog away={away} offlineCapSeconds={offlineCapSeconds} onDismiss={dismissAway} />}
     </div>

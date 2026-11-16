@@ -102,10 +102,22 @@ export interface StageBalance {
   lifestyle: LifestyleBalance[];
 }
 
+/**
+ * Milestones: owning this many of one gig's automation speeds that gig up,
+ * by hand and automated alike. The same rule in every stage.
+ */
+export interface MilestoneBalance {
+  /** Automation counts that are milestones, smallest first, e.g. 10, 25, 50, 100. */
+  counts: number[];
+  /** Each milestone reached multiplies the gig's speed by this. */
+  speedMultiplier: number;
+}
+
 /** The whole game: its stages in the order they are played. */
 export interface GameBalance {
   /** The most time away that offline earnings pay for. */
   offlineCapSeconds: number;
+  milestones: MilestoneBalance;
   stages: StageBalance[];
 }
 
@@ -152,6 +164,14 @@ export interface GameState {
   casinoNet: number;
   /** True once the Screen stage's spam pop-up has appeared; it appears once per game. */
   spamPopupSeen: boolean;
+  /**
+   * Set by the caller when the game is created, for mechanics that need
+   * chance: they draw from it, so the same seed and actions always give the
+   * same game.
+   */
+  seed: number;
+  /** Runs finished and started again. Survives the reset of a new run. */
+  runsCompleted: number;
 }
 
 export interface AgentTeam {
@@ -169,6 +189,12 @@ export type Action =
   | { type: "buyEquipment"; equipmentId: string }
   | { type: "buyLifestyle"; itemId: string }
   | { type: "dismissEndScreen" }
+  /**
+   * After the run is complete: start a new game from nothing, keeping only
+   * the run counter, which goes up by one. The caller supplies the new
+   * game's seed.
+   */
+  | { type: "runAgain"; seed: number }
   /**
    * The outcome of a casino game: the signed amount won (positive) or lost
    * (negative). The casino owns the randomness; the rules only apply it.
@@ -202,6 +228,23 @@ export interface GigView extends GigBalance {
   agentProgress: number;
   /** Money per second this gig's agents earn together. */
   agentIncomePerSecond: number;
+  /** This gig's milestones, from its automation count. */
+  milestone: MilestoneView;
+}
+
+export interface MilestoneView {
+  /** How many milestones are reached. */
+  reached: number;
+  /** The last milestone reached, or 0 with none. */
+  previous: number;
+  /** The next milestone's automation count, or null once all are reached. */
+  next: number | null;
+  /** Progress from the last milestone to the next, from 0 to 1; 1 once all are reached. */
+  progress: number;
+  /** How much faster the reached milestones make the gig; 1 with none. */
+  speedMultiplier: number;
+  /** How much faster it will be once the next milestone is reached; null once all are reached. */
+  nextSpeedMultiplier: number | null;
 }
 
 export interface SkillView extends Omit<SkillBalance, "affects"> {
@@ -275,6 +318,8 @@ export interface GameView {
   showEndScreen: boolean;
   /** True once the spam pop-up has appeared. */
   spamPopupSeen: boolean;
+  /** Runs finished and started again: shown once above zero. */
+  runsCompleted: number;
   stats: GameStats;
   gigs: GigView[];
   /** The gig the character is working by hand, if any. */
@@ -301,8 +346,12 @@ function createStageState(): StageState {
   };
 }
 
-/** A new game on the first stage, with nothing owned. */
-export function createGame(): GameState {
+/**
+ * A new game on the first stage, with nothing owned. The seed is for the
+ * mechanics that need chance; the caller picks it (a random one in the
+ * browser, a fixed one in tests).
+ */
+export function createGame(seed = 0): GameState {
   return {
     money: 0,
     stageIndex: 0,
@@ -315,6 +364,8 @@ export function createGame(): GameState {
     handGigsCompleted: 0,
     casinoNet: 0,
     spamPopupSeen: false,
+    seed,
+    runsCompleted: 0,
   };
 }
 
@@ -387,9 +438,12 @@ export function applyAction(balance: GameBalance, state: GameState, action: Acti
       return buyLifestyle(balance, state, action.itemId);
     case "dismissEndScreen":
       return state.endScreenPending ? { ...state, endScreenPending: false } : state;
+    case "runAgain":
+      if (!state.gameComplete || !Number.isFinite(action.seed)) return state;
+      return { ...createGame(action.seed), runsCompleted: state.runsCompleted + 1 };
     case "tap":
       // Tapping speeds up only the character's own gig, never the agents.
-      return workCurrentGig(stage, state, stage.tapSeconds);
+      return workCurrentGig(balance.milestones, stage, state, stage.tapSeconds);
     case "casinoResult": {
       if (!Number.isFinite(action.amount)) return state;
       // A loss never takes money below zero; the stat records what really moved.
@@ -434,7 +488,7 @@ function buyLifestyle(balance: GameBalance, state: GameState, itemId: string): G
 export function advance(balance: GameBalance, state: GameState, seconds: number): GameState {
   if (!(seconds > 0)) return state;
   const stage = currentStage(balance, state);
-  const worked = workAgents(stage, workCurrentGig(stage, state, seconds), seconds);
+  const worked = workAgents(balance.milestones, stage, workCurrentGig(balance.milestones, stage, state, seconds), seconds);
   return { ...worked, playedSeconds: worked.playedSeconds + seconds };
 }
 
@@ -446,7 +500,7 @@ export function advance(balance: GameBalance, state: GameState, seconds: number)
 export function advanceAway(balance: GameBalance, state: GameState, secondsAway: number): GameState {
   const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
   if (!(seconds > 0)) return state;
-  return workAgents(currentStage(balance, state), state, seconds);
+  return workAgents(balance.milestones, currentStage(balance, state), state, seconds);
 }
 
 /**
@@ -465,13 +519,13 @@ function earn(state: GameState, completions: number, payout: number): GameState 
 }
 
 /** Adds seconds of work to every agent, paying each agent for each completion. */
-function workAgents(stage: StageBalance, state: GameState, seconds: number): GameState {
+function workAgents(milestones: MilestoneBalance, stage: StageBalance, state: GameState, seconds: number): GameState {
   if (state.stage.agents.length === 0) return state;
   let paid = state;
   const agents = state.stage.agents.map((team) => {
     const gig = findGig(stage, team.gigId);
     if (!gig) return team;
-    const duration = gigDuration(stage, state.stage, gig);
+    const duration = gigDuration(milestones, stage, state.stage, gig);
     const total = team.elapsedSeconds + seconds;
     const completions = Math.floor(total / duration);
     paid = earn(paid, completions * team.count, gigPayout(stage, state.stage, gig));
@@ -481,12 +535,12 @@ function workAgents(stage: StageBalance, state: GameState, seconds: number): Gam
 }
 
 /** Adds seconds of work to the character's gig, paying out each completion. */
-function workCurrentGig(stage: StageBalance, state: GameState, seconds: number): GameState {
+function workCurrentGig(milestones: MilestoneBalance, stage: StageBalance, state: GameState, seconds: number): GameState {
   const current = state.stage.currentGig;
   if (!current) return state;
   const gig = findGig(stage, current.gigId);
   if (!gig) return state;
-  const duration = gigDuration(stage, state.stage, gig);
+  const duration = gigDuration(milestones, stage, state.stage, gig);
   const total = current.elapsedSeconds + seconds;
   const completions = Math.floor(total / duration);
   const paid = earn(state, completions, gigPayout(stage, state.stage, gig));
@@ -517,7 +571,7 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
     const unlocked = isUnlocked(own, gig);
     const price = agentPrice(stage, own, gig);
     const team = findTeam(own, gig.id);
-    const duration = gigDuration(stage, own, gig);
+    const duration = gigDuration(balance.milestones, stage, own, gig);
     const payout = gigPayout(stage, own, gig);
     return {
       ...gig,
@@ -534,9 +588,10 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
       canBuyAgent: unlocked && state.money >= price,
       agentProgress: Math.min((team?.elapsedSeconds ?? 0) / duration, 1),
       agentIncomePerSecond: ((team?.count ?? 0) * payout) / duration,
+      milestone: milestoneView(balance.milestones, team?.count ?? 0),
     };
   });
-  const agentIncomePerSecond = agentIncome(stage, own);
+  const agentIncomePerSecond = agentIncome(balance.milestones, stage, own);
 
   return {
     money: state.money,
@@ -557,6 +612,7 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
     gameComplete: state.gameComplete,
     showEndScreen: state.endScreenPending,
     spamPopupSeen: state.spamPopupSeen,
+    runsCompleted: state.runsCompleted,
     stats: {
       playedSeconds: state.playedSeconds,
       moneyEarned: state.moneyEarned,
@@ -609,9 +665,10 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
 }
 
 /** Money per second earned by all of a stage's agents together. */
-function agentIncome(stage: StageBalance, own: StageState): number {
+function agentIncome(milestones: MilestoneBalance, stage: StageBalance, own: StageState): number {
   return stage.gigs.reduce(
-    (sum, gig) => sum + agentCount(own, gig.id) * (gigPayout(stage, own, gig) / gigDuration(stage, own, gig)),
+    (sum, gig) =>
+      sum + agentCount(own, gig.id) * (gigPayout(stage, own, gig) / gigDuration(milestones, stage, own, gig)),
     0,
   );
 }
@@ -632,12 +689,31 @@ function gigPayout(stage: StageBalance, own: StageState, gig: GigBalance): numbe
 }
 
 /**
- * How long one completion of a gig takes, with equipment speed applied. The
- * one place a gig's duration is worked out: the character's gig, agents'
- * earnings and income per second all use it.
+ * How long one completion of a gig takes, with equipment speed and the gig's
+ * milestones applied. The one place a gig's duration is worked out: the
+ * character's gig, agents' earnings and income per second all use it.
  */
-function gigDuration(stage: StageBalance, own: StageState, gig: GigBalance): number {
-  return gig.durationSeconds / speedMultiplier(stage, own);
+function gigDuration(milestones: MilestoneBalance, stage: StageBalance, own: StageState, gig: GigBalance): number {
+  return (
+    gig.durationSeconds /
+    speedMultiplier(stage, own) /
+    milestoneView(milestones, agentCount(own, gig.id)).speedMultiplier
+  );
+}
+
+/** Where a gig stands on the milestone ladder with `count` of its automation owned. */
+function milestoneView(milestones: MilestoneBalance, count: number): MilestoneView {
+  const reached = milestones.counts.filter((threshold) => count >= threshold).length;
+  const previous = milestones.counts[reached - 1] ?? 0;
+  const next = milestones.counts[reached] ?? null;
+  return {
+    reached,
+    previous,
+    next,
+    progress: next === null ? 1 : (count - previous) / (next - previous),
+    speedMultiplier: milestones.speedMultiplier ** reached,
+    nextSpeedMultiplier: next === null ? null : milestones.speedMultiplier ** (reached + 1),
+  };
 }
 
 /** The speed of the furthest equipment owned up the ladder; 1 with none. */
@@ -693,8 +769,10 @@ function isUnlocked(own: StageState, gig: GigBalance): boolean {
  * Version 2: the game became a list of stages (version one was one bedroom).
  * Version 3: stages start from zero; passive income from finished stages is
  * gone and every stage was rebalanced, so a version-2 save starts again.
+ * Version 4: six stages instead of four (the Rat Race is now third), so a
+ * four-stage save would land on the wrong stage; it starts again.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** Marks a part of the save shape that may also be `null`. */
 class Nullable {
@@ -722,11 +800,11 @@ export function saveGame(state: GameState): string {
 
 /**
  * Restores a game from saved text. A missing, corrupt or other-version save,
- * or one on a stage this balance does not have, gives a new game, never a
- * broken one.
+ * or one on a stage this balance does not have, gives a new game with
+ * `seed`, never a broken one.
  */
-export function loadGame(balance: GameBalance, text: string | null): GameState {
-  const fresh = createGame();
+export function loadGame(balance: GameBalance, text: string | null, seed = 0): GameState {
+  const fresh = createGame(seed);
   if (!text) return fresh;
   let save: unknown;
   try {

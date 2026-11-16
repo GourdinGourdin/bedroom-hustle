@@ -34,6 +34,14 @@ export interface AwaySummary {
   moneyEarned: number;
 }
 
+/**
+ * A seed for a new game's chance-based mechanics. The rules stay
+ * deterministic; the randomness enters only here, when a game is created.
+ */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
 function readSave(): string | null {
   try {
     return localStorage.getItem(SAVE_KEY);
@@ -75,7 +83,7 @@ export function useGame(): {
   away: AwaySummary | null;
   dismissAway: () => void;
 } {
-  const [state, setState] = useState(() => loadGame(balance, readSave()));
+  const [state, setState] = useState(() => loadGame(balance, readSave(), newSeed()));
   const latest = useRef(state);
   latest.current = state;
   const [away, setAway] = useState<AwaySummary | null>(null);
@@ -151,7 +159,7 @@ export function useGame(): {
   }, []);
 
   const reset = useCallback(() => {
-    const fresh = createGame();
+    const fresh = createGame(newSeed());
     latest.current = fresh;
     setAway(null);
     writeSave(fresh);
