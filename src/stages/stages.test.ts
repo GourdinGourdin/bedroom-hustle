@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import * as sharedIcons from "../art/icons";
+import type { PixelSprite } from "../art/sprite";
+import { gameBalance } from "./gameBalance";
+import { emblem as officeEmblem, icons as officeIcons } from "./office/icons";
+import { emblem as roomEmblem, icons as roomIcons } from "./room/icons";
+import { claudeAppIcon, emblem as screenEmblem, icons as screenIcons } from "./screen/icons";
+import { emblem as worldEmblem, icons as worldIcons } from "./world/icons";
+
+describe("the game balance", () => {
+  it("plays Screen, Room, Office and World in that order", () => {
+    expect(gameBalance.stages.map((stage) => stage.id)).toEqual(["screen", "room", "office", "world"]);
+  });
+
+  it("caps offline earnings at two hours", () => {
+    expect(gameBalance.offlineCapSeconds).toBe(2 * 60 * 60);
+  });
+
+  describe.each(gameBalance.stages.map((stage) => [stage.id, stage] as const))("the %s stage", (_id, stage) => {
+    it("has five gigs, each slower and better paid than the one before, the first one free", () => {
+      expect(stage.gigs).toHaveLength(5);
+      expect(stage.gigs[0]?.unlockPrice).toBe(0);
+      stage.gigs.slice(1).forEach((gig, i) => {
+        const previous = stage.gigs[i]!;
+        expect(gig.durationSeconds).toBeGreaterThan(previous.durationSeconds);
+        expect(gig.payout).toBeGreaterThan(previous.payout);
+        expect(gig.unlockPrice).toBeGreaterThan(previous.unlockPrice);
+      });
+    });
+
+    it("has skills that affect only its own gigs", () => {
+      const gigIds = stage.gigs.map((gig) => gig.id);
+      expect(stage.skills.length).toBeGreaterThan(0);
+      for (const skill of stage.skills) {
+        expect(skill.costGrowth).toBeGreaterThan(1);
+        for (const id of skill.affects) expect(gigIds).toContain(id);
+      }
+    });
+
+    it("has an equipment ladder where each item costs more and is faster than the one before", () => {
+      expect(stage.equipment[0]!.speedMultiplier).toBeGreaterThan(1);
+      stage.equipment.slice(1).forEach((item, i) => {
+        expect(item.price).toBeGreaterThan(stage.equipment[i]!.price);
+        expect(item.speedMultiplier).toBeGreaterThan(stage.equipment[i]!.speedMultiplier);
+      });
+    });
+
+    it("has a lifestyle ladder rising in price, ending in the stage goal", () => {
+      expect(stage.lifestyle.length).toBeGreaterThanOrEqual(2);
+      stage.lifestyle.slice(1).forEach((item, i) => expect(item.price).toBeGreaterThan(stage.lifestyle[i]!.price));
+    });
+
+    it("uses each item id once, so icons can be looked up by id", () => {
+      const ids = [...stage.gigs, ...stage.skills, ...stage.equipment, ...stage.lifestyle].map((item) => item.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it("has every label filled in", () => {
+      for (const label of Object.values(stage.labels)) expect(label.trim()).not.toBe("");
+    });
+  });
+
+  it("ends the Screen, Room and Office stages with the goals the spec names", () => {
+    const goals = gameBalance.stages.map((stage) => stage.lifestyle.at(-1)?.name);
+    expect(goals.slice(0, 3)).toEqual(["Set up a real desk", "Rent an office", "IPO"]);
+  });
+});
+
+describe("pixel art", () => {
+  const stageIconSets = { screen: screenIcons, room: roomIcons, office: officeIcons, world: worldIcons };
+  const sprites: [string, PixelSprite][] = [
+    ...Object.entries(sharedIcons),
+    ["screen emblem", screenEmblem],
+    ["room emblem", roomEmblem],
+    ["office emblem", officeEmblem],
+    ["world emblem", worldEmblem],
+    ["claude app icon", claudeAppIcon],
+    ...Object.entries(stageIconSets).flatMap(([stage, set]) =>
+      Object.entries(set).map(([id, sprite]) => [`${stage} ${id}`, sprite] as [string, PixelSprite]),
+    ),
+  ];
+
+  it.each(sprites)("%s is a 16x16 icon", (_name, sprite) => {
+    expect(sprite.rows).toHaveLength(16);
+    for (const row of sprite.rows) expect(row).toHaveLength(16);
+  });
+
+  it("only has icons for items its stage has", () => {
+    for (const stage of gameBalance.stages) {
+      const ids = new Set([...stage.gigs, ...stage.skills, ...stage.equipment, ...stage.lifestyle].map((item) => item.id));
+      for (const id of Object.keys(stageIconSets[stage.id as keyof typeof stageIconSets])) expect(ids).toContain(id);
+    }
+  });
+});

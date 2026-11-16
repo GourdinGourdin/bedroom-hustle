@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { balance } from "../rules/balance";
+import { gameBalance as balance } from "../stages/gameBalance";
 import { advance, advanceAway, applyAction, createGame, loadGame, readGame, saveGame } from "../rules/rules";
 import type { Action, GameState, GameView } from "../rules/rules";
 
@@ -25,7 +25,7 @@ const MIN_SUMMARY_SECONDS = 30;
 /** When the save was written, in epoch milliseconds: the moment the player left. */
 const SAVED_AT_KEY = "ai-game.savedAt";
 
-/** What the player's agents earned during their last time away. */
+/** What automation and passive income earned during the player's last time away. */
 export interface AwaySummary {
   /** How long the player was away, uncapped. */
   seconds: number;
@@ -68,12 +68,14 @@ function writeSave(state: GameState): void {
  */
 export function useGame(): {
   view: GameView;
+  /** The offline cap, for the away summary. */
+  offlineCapSeconds: number;
   act: (action: Action) => void;
   reset: () => void;
   away: AwaySummary | null;
   dismissAway: () => void;
 } {
-  const [state, setState] = useState(() => loadGame(readSave()));
+  const [state, setState] = useState(() => loadGame(balance, readSave()));
   const latest = useRef(state);
   latest.current = state;
   const [away, setAway] = useState<AwaySummary | null>(null);
@@ -158,5 +160,5 @@ export function useGame(): {
 
   const dismissAway = useCallback(() => setAway(null), []);
 
-  return { view: readGame(balance, state), act, reset, away, dismissAway };
+  return { view: readGame(balance, state), offlineCapSeconds: balance.offlineCapSeconds, act, reset, away, dismissAway };
 }

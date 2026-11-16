@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { advance, advanceAway, applyAction, createGame, loadGame, readGame, saveGame } from "./rules";
-import type { BalanceTable } from "./rules";
+import type { GameBalance, GameState, StageBalance, StageLabels } from "./rules";
 
-// A small fixed balance table with round numbers, independent of the real economy.
-const balance: BalanceTable = {
+// A small fixed two-stage balance with round numbers, independent of the real economy.
+const LABELS: StageLabels = {
+  gigs: "Gigs",
+  gig: "gig",
+  automation: "Agents",
+  automationOne: "agent",
+  automationVerb: "Hire",
+  upgrades: "Upgrades",
+  skills: "Skills",
+  equipment: "Equipment",
+  lifestyle: "Lifestyle",
+};
+
+const first: StageBalance = {
+  id: "first",
+  name: "First",
+  tagline: "The first test stage.",
+  labels: LABELS,
   tapSeconds: 1,
   agentCostGrowth: 1.5,
-  offlineCapSeconds: 100,
   gigs: [
     { id: "post", name: "Test post", unlockPrice: 0, durationSeconds: 10, payout: 5, agentBaseCost: 10 },
     { id: "logo", name: "Test logo", unlockPrice: 20, durationSeconds: 20, payout: 50, agentBaseCost: 40 },
@@ -28,6 +43,24 @@ const balance: BalanceTable = {
     { id: "office", name: "Test office", price: 30 },
   ],
 };
+
+const second: StageBalance = {
+  id: "second",
+  name: "Second",
+  tagline: "The second test stage.",
+  labels: { ...LABELS, gigs: "Deals", automation: "Employees", automationOne: "employee" },
+  tapSeconds: 2,
+  agentCostGrowth: 2,
+  gigs: [{ id: "deal", name: "Test deal", unlockPrice: 0, durationSeconds: 5, payout: 100, agentBaseCost: 100 }],
+  skills: [{ id: "pitch", name: "Test pitch", baseCost: 100, costGrowth: 2, payoutBoostPerLevel: 1, affects: ["deal"] }],
+  equipment: [{ id: "desk", name: "Test desk", price: 50, speedMultiplier: 2 }],
+  lifestyle: [
+    { id: "round", name: "Test round", price: 100 },
+    { id: "ipo", name: "Test IPO", price: 1000 },
+  ],
+};
+
+const balance: GameBalance = { offlineCapSeconds: 100, stages: [first, second] };
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
 
@@ -88,6 +121,7 @@ describe("reading the game", () => {
       agentPrice: 10,
       canBuyAgent: false,
       agentProgress: 0,
+      agentIncomePerSecond: 0,
     });
   });
 
@@ -218,48 +252,44 @@ describe("one gig at a time", () => {
 });
 
 describe("saving and loading", () => {
-  it("loads a save made before agents and skills existed", () => {
+  it("discards a version-one save for a new game", () => {
     const oldSave = { version: 1, state: { money: 42, currentGig: null, unlockedGigIds: ["logo"] } };
-    const view = readGame(balance, loadGame(JSON.stringify(oldSave)));
-    expect(view.money).toBe(42);
-    expect(view.gigs[1]?.unlocked).toBe(true);
-    expect(view.gigs.every((gig) => gig.agentCount === 0)).toBe(true);
-    expect(view.skills.every((skill) => skill.level === 0)).toBe(true);
+    expect(loadGame(balance, JSON.stringify(oldSave))).toEqual(createGame());
   });
 
   it("keeps unlocked gigs across a save", () => {
     const unlocked = applyAction(balance, withMoney(25), { type: "unlockGig", gigId: "logo" });
-    const game = loadGame(saveGame(unlocked));
+    const game = loadGame(balance, saveGame(unlocked));
     expect(readGame(balance, game).gigs[1]?.unlocked).toBe(true);
     expect(readGame(balance, game).money).toBe(5);
   });
 
   it("restores money and the gig in progress from a save", () => {
     let game = advance(balance, started(), 14);
-    game = loadGame(saveGame(game));
+    game = loadGame(balance, saveGame(game));
     const view = readGame(balance, game);
     expect(view.money).toBe(5);
     expect(view.gigs[0]).toMatchObject({ working: true, progress: 0.4 });
   });
 
   it("keeps playing normally after loading", () => {
-    const game = loadGame(saveGame(advance(balance, started(), 14)));
+    const game = loadGame(balance, saveGame(advance(balance, started(), 14)));
     expect(readGame(balance, advance(balance, game, 6)).money).toBe(10);
   });
 
   it("saves every part of the game state, including parts added later", () => {
     const game = { ...advance(balance, started(), 14), futureFeature: ["a", "b"] };
-    expect(loadGame(saveGame(game))).toEqual(game);
+    expect(loadGame(balance, saveGame(game))).toEqual(game);
   });
 
   it("starts a new game when the save is from another version", () => {
     const save = JSON.parse(saveGame(advance(balance, started(), 14)));
-    const game = loadGame(JSON.stringify({ ...save, version: save.version + 1 }));
+    const game = loadGame(balance, JSON.stringify({ ...save, version: save.version + 1 }));
     expect(game).toEqual(createGame());
   });
 
   it("starts a new game when the save has no version", () => {
-    const game = loadGame(JSON.stringify({ money: 500, currentGig: null }));
+    const game = loadGame(balance, JSON.stringify({ money: 500, currentGig: null }));
     expect(game).toEqual(createGame());
   });
 
@@ -268,33 +298,33 @@ describe("saving and loading", () => {
     ["an empty save", ""],
     ["text that is not a save", "{not json"],
     ["a save that is not an object", "42"],
-    ["a save whose state is missing", JSON.stringify({ version: 1 })],
+    ["a save whose state is missing", JSON.stringify({ version: 2 })],
   ])("starts a new game from %s", (_label, text) => {
-    expect(loadGame(text)).toEqual(createGame());
+    expect(loadGame(balance, text)).toEqual(createGame());
   });
 
   it("starts a new game when a saved value has the wrong type", () => {
     const save = JSON.parse(saveGame(advance(balance, started(), 14)));
     save.state.money = "lots";
-    expect(loadGame(JSON.stringify(save))).toEqual(createGame());
+    expect(loadGame(balance, JSON.stringify(save))).toEqual(createGame());
   });
 
   it("starts a new game when saved money is not a finite number", () => {
     const save = JSON.parse(saveGame(createGame()));
     const text = JSON.stringify(save).replace(/"money":0/, '"money":1e999');
-    expect(loadGame(text)).toEqual(createGame());
+    expect(loadGame(balance, text)).toEqual(createGame());
   });
 
   it("starts a new game when the saved gig in progress is malformed", () => {
     const save = JSON.parse(saveGame(createGame()));
-    save.state.currentGig = { gigId: 7 };
-    expect(loadGame(JSON.stringify(save))).toEqual(createGame());
+    save.state.stage.currentGig = { gigId: 7 };
+    expect(loadGame(balance, JSON.stringify(save))).toEqual(createGame());
   });
 
   it("fills in state a save does not have yet with new-game values", () => {
     const save = JSON.parse(saveGame(advance(balance, started(), 14)));
-    delete save.state.currentGig;
-    const game = loadGame(JSON.stringify(save));
+    delete save.state.stage.currentGig;
+    const game = loadGame(balance, JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(5);
     expect(readGame(balance, game).gigs[0]?.working).toBe(false);
   });
@@ -430,7 +460,7 @@ describe("agents", () => {
   it("are kept, with their progress, across a save and reload", () => {
     let game = buyAgent(buyAgent(idleWith(25), "post"), "post");
     game = advance(balance, game, 4);
-    game = loadGame(saveGame(game));
+    game = loadGame(balance, saveGame(game));
     const view = readGame(balance, game);
     expect(view.gigs[0]).toMatchObject({ agentCount: 2, agentPrice: 23, agentProgress: 0.4 });
     expect(view.agentIncomePerSecond).toBe(1);
@@ -530,7 +560,7 @@ describe("skills", () => {
   it("keep their levels across a save and reload", () => {
     let game = level(withMoney(30), "words");
     game = level(game, "code");
-    game = loadGame(saveGame(game));
+    game = loadGame(balance, saveGame(game));
     expect(skill(game, "words").level).toBe(1);
     expect(skill(game, "code").level).toBe(1);
     expect(payouts(game)).toEqual([7.5, 100, 800]);
@@ -538,8 +568,8 @@ describe("skills", () => {
 
   it("are all at level 0 when an older save has no skill levels", () => {
     const save = JSON.parse(saveGame(withMoney(10)));
-    delete save.state.skillLevels;
-    const game = loadGame(JSON.stringify(save));
+    delete save.state.stage.skillLevels;
+    const game = loadGame(balance, JSON.stringify(save));
     expect(readGame(balance, game).money).toBe(10);
     expect(readGame(balance, game).skills.every((s) => s.level === 0)).toBe(true);
   });
@@ -675,7 +705,7 @@ describe("equipment", () => {
   });
 
   it("is kept across a save and reload", () => {
-    const game = loadGame(saveGame(buy(withMoney(15), "mouse")));
+    const game = loadGame(balance, saveGame(buy(withMoney(15), "mouse")));
     const view = readGame(balance, game);
     expect(view.equipment[0]?.owned).toBe(true);
     expect(view.equipment[1]?.next).toBe(true);
@@ -684,8 +714,8 @@ describe("equipment", () => {
 
   it("is all unowned when an older save has no equipment", () => {
     const save = JSON.parse(saveGame(withMoney(15)));
-    delete save.state.equipmentIds;
-    const view = readGame(balance, loadGame(JSON.stringify(save)));
+    delete save.state.stage.equipmentIds;
+    const view = readGame(balance, loadGame(balance, JSON.stringify(save)));
     expect(view.money).toBe(15);
     expect(view.equipment.every((item) => !item.owned)).toBe(true);
     expect(view.speedMultiplier).toBe(1);
@@ -695,7 +725,6 @@ describe("equipment", () => {
 describe("lifestyle", () => {
   const buy = (game: ReturnType<typeof createGame>, itemId: string) =>
     applyAction(balance, game, { type: "buyLifestyle", itemId });
-  const buyAll = (game: ReturnType<typeof createGame>) => buy(buy(buy(game, "lamp"), "sofa"), "office");
 
   it("lists the items in order, with only the first one buyable", () => {
     const view = readGame(balance, withMoney(100));
@@ -733,52 +762,26 @@ describe("lifestyle", () => {
     expect(view.money).toBe(5);
   });
 
-  it("does not complete the stage before the last item", () => {
+  it("does not leave the stage before the stage goal", () => {
     const view = readGame(balance, buy(buy(withMoney(100), "lamp"), "sofa"));
-    expect(view.stageComplete).toBe(false);
+    expect(view.stage.id).toBe("first");
+    expect(view.gameComplete).toBe(false);
     expect(view.showEndScreen).toBe(false);
   });
 
-  it("completes the stage and shows the end screen when the last item is bought", () => {
-    const view = readGame(balance, buyAll(withMoney(100)));
-    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
-    expect(view.stageComplete).toBe(true);
-    expect(view.showEndScreen).toBe(true);
+  it("marks the last item as the stage goal and shows how close the player is to it", () => {
+    const view = readGame(balance, withMoney(15));
+    expect(view.lifestyle.map((item) => item.goal)).toEqual([false, false, true]);
+    expect(view.goal).toMatchObject({ id: "office", price: 30, progress: 0.5 });
+    expect(readGame(balance, withMoney(100)).goal.progress).toBe(1);
   });
 
-  it("hides the end screen for good once dismissed, keeping everything else", () => {
-    const complete = buyAll(withMoney(100));
-    const dismissed = applyAction(balance, complete, { type: "dismissEndScreen" });
-    const view = readGame(balance, dismissed);
-    expect(view.showEndScreen).toBe(false);
-    expect(view.stageComplete).toBe(true);
+  it("loads a save with no lifestyle with nothing owned", () => {
+    const save = JSON.parse(saveGame(withMoney(40)));
+    delete save.state.stage.lifestyleOwned;
+    const view = readGame(balance, loadGame(balance, JSON.stringify(save)));
     expect(view.money).toBe(40);
-    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
-    expect(readGame(balance, advance(balance, dismissed, 1000)).showEndScreen).toBe(false);
-  });
-
-  it("keeps playing after the stage is complete", () => {
-    const dismissed = applyAction(balance, buyAll(withMoney(100)), { type: "dismissEndScreen" });
-    expect(readGame(balance, advance(balance, dismissed, 10)).money).toBe(45);
-  });
-
-  it("keeps lifestyle and stage completion across a save, without showing the end screen again", () => {
-    const owned = buy(withMoney(100), "lamp");
-    expect(readGame(balance, loadGame(saveGame(owned))).lifestyle[0]?.owned).toBe(true);
-
-    const dismissed = applyAction(balance, buyAll(withMoney(100)), { type: "dismissEndScreen" });
-    const view = readGame(balance, loadGame(saveGame(dismissed)));
-    expect(view.lifestyle.every((item) => item.owned)).toBe(true);
-    expect(view.stageComplete).toBe(true);
-    expect(view.showEndScreen).toBe(false);
-  });
-
-  it("loads a save made before lifestyle existed with nothing owned", () => {
-    const oldSave = { version: 1, state: { money: 42, currentGig: null, unlockedGigIds: [] } };
-    const view = readGame(balance, loadGame(JSON.stringify(oldSave)));
     expect(view.lifestyle.every((item) => !item.owned)).toBe(true);
-    expect(view.stageComplete).toBe(false);
-    expect(view.showEndScreen).toBe(false);
   });
 });
 
@@ -788,7 +791,10 @@ describe("stats", () => {
       playedSeconds: 0,
       moneyEarned: 0,
       gigsCompleted: 0,
+      handGigsCompleted: 0,
       agentsOwned: 0,
+      stagesCompleted: 0,
+      casinoNet: 0,
     });
   });
 
@@ -877,5 +883,200 @@ describe("offline earnings", () => {
     const game = awayGame();
     expect(advanceAway(balance, game, 0)).toBe(game);
     expect(advanceAway(balance, game, -30)).toBe(game);
+  });
+});
+
+/** A game on the second stage with `money` left over, reached through the first stage's goal. */
+const onSecondStage = (passiveAgents = 0) => {
+  let game: GameState = { ...createGame(), money: 10_000 };
+  for (let i = 0; i < passiveAgents; i++) game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+  for (const itemId of ["lamp", "sofa", "office"]) game = applyAction(balance, game, { type: "buyLifestyle", itemId });
+  return game;
+};
+
+describe("stages", () => {
+  const rich = (money: number): GameState => ({ ...createGame(), money });
+  const buyAll = (game: GameState) =>
+    ["lamp", "sofa", "office"].reduce(
+      (g, itemId) => applyAction(balance, g, { type: "buyLifestyle", itemId }),
+      game,
+    );
+
+  it("start a new game on the first stage", () => {
+    const view = readGame(balance, createGame());
+    expect(view.stage).toMatchObject({ id: "first", name: "First", index: 0, count: 2, last: false });
+    expect(view.stage.labels.automation).toBe("Agents");
+    expect(view.gigs.map((gig) => gig.id)).toEqual(["post", "logo", "app"]);
+  });
+
+  it("move the player to the next stage when the stage goal is bought, keeping the money left", () => {
+    const view = readGame(balance, buyAll(rich(100)));
+    expect(view.stage).toMatchObject({ id: "second", index: 1, last: true });
+    expect(view.stage.labels.automation).toBe("Employees");
+    expect(view.money).toBe(40);
+    expect(view.gameComplete).toBe(false);
+    expect(view.showEndScreen).toBe(false);
+  });
+
+  it("start the next stage with nothing owned", () => {
+    let game = rich(1000);
+    game = applyAction(balance, game, { type: "unlockGig", gigId: "logo" });
+    game = applyAction(balance, game, { type: "levelSkill", skillId: "words" });
+    game = applyAction(balance, game, { type: "buyEquipment", equipmentId: "mouse" });
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    game = buyAll(game);
+    const view = readGame(balance, game);
+    expect(view.gigs.map((gig) => gig.id)).toEqual(["deal"]);
+    expect(view.currentGig).toBeNull();
+    expect(view.gigs[0]).toMatchObject({ working: false, agentCount: 0, unlocked: true });
+    expect(view.skills[0]?.level).toBe(0);
+    expect(view.equipment.every((item) => !item.owned)).toBe(true);
+    expect(view.lifestyle.every((item) => !item.owned)).toBe(true);
+    expect(view.speedMultiplier).toBe(1);
+  });
+
+  it("play the next stage with its own numbers", () => {
+    let game = applyAction(balance, buyAll(rich(100)), { type: "startGig", gigId: "deal" });
+    game = applyAction(balance, game, { type: "tap" });
+    game = advance(balance, game, 3);
+    // Tap strength 2 plus 3 seconds finishes the 5-second deal once.
+    expect(readGame(balance, game).money).toBe(140);
+  });
+
+  it("turn the finished stage's agent income into passive income", () => {
+    const game = onSecondStage(2);
+    const view = readGame(balance, game);
+    // Two post agents: 2 x 5 / 10 = 1 per second.
+    expect(view.passiveIncomePerSecond).toBe(1);
+    expect(view.agentIncomePerSecond).toBe(0);
+    expect(view.incomePerSecond).toBe(1);
+    expect(view.stats.agentsOwned).toBe(0);
+    expect(view.stats.stagesCompleted).toBe(1);
+  });
+
+  it("fix passive income at what the agents earned when the stage was left, with skills and equipment", () => {
+    let game: GameState = rich(10_000);
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "post" });
+    game = applyAction(balance, game, { type: "levelSkill", skillId: "words" });
+    game = applyAction(balance, game, { type: "buyEquipment", equipmentId: "mouse" });
+    game = buyAll(game);
+    // One post agent at 7.5 per completion every 5 seconds.
+    expect(readGame(balance, game).passiveIncomePerSecond).toBe(1.5);
+  });
+
+  it("pay passive income over time, counted in money earned", () => {
+    const start = onSecondStage(2);
+    const before = readGame(balance, start);
+    const after = readGame(balance, advance(balance, start, 30));
+    expect(after.money - before.money).toBe(30);
+    expect(after.stats.moneyEarned - before.stats.moneyEarned).toBe(30);
+    expect(after.stats.gigsCompleted).toBe(before.stats.gigsCompleted);
+  });
+
+  it("pay passive income while away, up to the offline cap", () => {
+    const start = onSecondStage(2);
+    const money = readGame(balance, start).money;
+    expect(readGame(balance, advanceAway(balance, start, 40)).money).toBe(money + 40);
+    expect(readGame(balance, advanceAway(balance, start, 100_000)).money).toBe(money + 100);
+  });
+
+  it("add each finished stage's income to passive income, alongside the new stage's agents", () => {
+    let game = onSecondStage(2);
+    game = applyAction(balance, game, { type: "buyAgent", gigId: "deal" });
+    const view = readGame(balance, game);
+    // One deal employee: 100 / 5 = 20 per second, plus 1 passive.
+    expect(view.agentIncomePerSecond).toBe(20);
+    expect(view.incomePerSecond).toBe(21);
+    expect(view.gigs[0]?.agentIncomePerSecond).toBe(20);
+  });
+
+  it("end the game with the end screen when the last stage's goal is bought", () => {
+    let game = { ...buyAll(rich(100)), money: 2000 };
+    game = applyAction(balance, game, { type: "buyLifestyle", itemId: "round" });
+    expect(readGame(balance, game).gameComplete).toBe(false);
+    game = applyAction(balance, game, { type: "buyLifestyle", itemId: "ipo" });
+    const view = readGame(balance, game);
+    expect(view.stage.id).toBe("second");
+    expect(view.money).toBe(900);
+    expect(view.gameComplete).toBe(true);
+    expect(view.showEndScreen).toBe(true);
+    expect(view.goal).toMatchObject({ owned: true, progress: 1 });
+    expect(view.stats.stagesCompleted).toBe(2);
+  });
+
+  it("keep playing after the end screen is dismissed, without showing it again", () => {
+    let game = { ...buyAll(rich(100)), money: 2000 };
+    game = applyAction(balance, game, { type: "buyLifestyle", itemId: "round" });
+    game = applyAction(balance, game, { type: "buyLifestyle", itemId: "ipo" });
+    game = applyAction(balance, game, { type: "dismissEndScreen" });
+    game = applyAction(balance, game, { type: "startGig", gigId: "deal" });
+    const view = readGame(balance, advance(balance, game, 5));
+    expect(view.showEndScreen).toBe(false);
+    expect(view.gameComplete).toBe(true);
+    expect(view.money).toBe(1000);
+    const reloaded = readGame(balance, loadGame(balance, saveGame(game)));
+    expect(reloaded.gameComplete).toBe(true);
+    expect(reloaded.showEndScreen).toBe(false);
+  });
+
+  it("round-trip through a save across a stage change", () => {
+    let game = applyAction(balance, onSecondStage(2), { type: "startGig", gigId: "deal" });
+    game = advance(balance, game, 2);
+    const loaded = loadGame(balance, saveGame(game));
+    expect(loaded).toEqual(game);
+    const view = readGame(balance, loaded);
+    expect(view.stage.id).toBe("second");
+    expect(view.passiveIncomePerSecond).toBe(1);
+    expect(view.currentGig).toMatchObject({ id: "deal", progress: 0.4 });
+  });
+
+  it("start a new game when a save is on a stage the game does not have", () => {
+    const save = JSON.parse(saveGame(onSecondStage()));
+    save.state.stageIndex = 7;
+    expect(loadGame(balance, JSON.stringify(save))).toEqual(createGame());
+  });
+
+  it("count hand-worked gigs separately from all gigs", () => {
+    let game = applyAction(balance, rich(10), { type: "buyAgent", gigId: "post" });
+    game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+    game = advance(balance, game, 20);
+    const { stats } = readGame(balance, game);
+    expect(stats.gigsCompleted).toBe(4);
+    expect(stats.handGigsCompleted).toBe(2);
+  });
+});
+
+describe("casino results", () => {
+  const rich = (money: number): GameState => ({ ...createGame(), money });
+  const casino = (game: GameState, amount: number) => applyAction(balance, game, { type: "casinoResult", amount });
+
+  it("add winnings to money, counted as casino net and not as money earned", () => {
+    const view = readGame(balance, casino(rich(100), 50));
+    expect(view.money).toBe(150);
+    expect(view.stats.casinoNet).toBe(50);
+    expect(view.stats.moneyEarned).toBe(0);
+  });
+
+  it("take losses from money, counted as casino net", () => {
+    const view = readGame(balance, casino(casino(rich(100), 50), -120));
+    expect(view.money).toBe(30);
+    expect(view.stats.casinoNet).toBe(-70);
+  });
+
+  it("never take money below zero, and count only what was really lost", () => {
+    const view = readGame(balance, casino(rich(40), -100));
+    expect(view.money).toBe(0);
+    expect(view.stats.casinoNet).toBe(-40);
+  });
+
+  it("ignore an amount that is not a finite number", () => {
+    const game = rich(40);
+    expect(casino(game, Number.NaN)).toBe(game);
+    expect(casino(game, Number.POSITIVE_INFINITY)).toBe(game);
+  });
+
+  it("keep casino net across a save", () => {
+    const game = loadGame(balance, saveGame(casino(rich(100), -30)));
+    expect(readGame(balance, game).stats.casinoNet).toBe(-30);
   });
 });

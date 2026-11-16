@@ -16,7 +16,7 @@ export interface SceneProps {
  * The isometric bedroom, in placeholder shapes. A read-only view: it draws
  * what it is given and never changes game state.
  */
-export function Scene(props: SceneProps) {
+export function RoomScene(props: SceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -91,7 +91,7 @@ export function Scene(props: SceneProps) {
     };
   }, []);
 
-  return <div ref={host} className="scene-canvas" />;
+  return <div ref={host} style={{ position: "absolute", inset: 0 }} />;
 }
 
 // The room is drawn in its own units, then scaled to fit the canvas.
@@ -244,7 +244,7 @@ const LIFESTYLE_DRAWINGS: Record<string, (g: Graphics) => void> = {
     g.circle(x, y, UNIT * 0.55).fill(0x3fae5a);
     g.circle(x - UNIT * 0.3, y + UNIT * 0.15, UNIT * 0.35).fill(0x5ccf72);
   },
-  coworking: (g) => {
+  office: (g) => {
     // Packed boxes by the door and a key card on top: he is moving out.
     box(g, [4.5, 4.6, 0], [1.1, 1.0, 0.7], 0xc9a26b);
     box(g, [4.65, 4.75, 0.7], [0.8, 0.7, 0.55], 0xd8b47c);

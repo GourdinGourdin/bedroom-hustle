@@ -1,0 +1,141 @@
+/*
+ * Design tokens: defined once, used by every component.
+ *
+ * Colours: the palette lives in src/art/palette.ts and is set on :root as
+ * --c-<name> at startup (applyPaletteToCss). The fallbacks below are the same
+ * values, so the page never flashes unstyled. Only the semantic roles below
+ * should be used in components.
+ */
+:root {
+  /* Palette fallbacks (mirrors src/art/palette.ts). */
+  --c-ink0: #0b0a14;
+  --c-ink1: #15132a;
+  --c-ink2: #1f1c3b;
+  --c-ink3: #2b2752;
+  --c-ink4: #3c376b;
+  --c-ink5: #575191;
+  --c-ink6: #7d77b5;
+  --c-paper0: #a7a3cf;
+  --c-paper1: #d4d1ee;
+  --c-paper2: #f6f3ff;
+  --c-green0: #0f3f36;
+  --c-green1: #1b7049;
+  --c-green2: #33b061;
+  --c-green3: #7fe08a;
+  --c-green4: #d0f7b4;
+  --c-gold0: #5e2e14;
+  --c-gold1: #a65a1c;
+  --c-gold2: #e8952b;
+  --c-gold3: #ffcc4d;
+  --c-gold4: #fff0a6;
+  --c-red0: #46102a;
+  --c-red1: #8f1f43;
+  --c-red2: #e0405a;
+  --c-red3: #ff8f8f;
+  --c-blue0: #112456;
+  --c-blue1: #1d4fa0;
+  --c-blue2: #3a8eea;
+  --c-blue3: #79cfff;
+  --c-blue4: #c7f1ff;
+  --c-violet1: #5b2d9e;
+  --c-violet2: #9a5cf0;
+  --c-pink2: #e8589f;
+  --c-pink3: #ffa3cc;
+
+  /* Roles. */
+  --bg: var(--c-ink1);
+  --bg-deep: var(--c-ink0);
+  --surface: var(--c-ink2);
+  --surface-hi: var(--c-ink4);
+  --surface-lo: var(--c-ink1);
+  --well: var(--c-ink1);
+  --outline: var(--c-ink0);
+  --text: var(--c-paper2);
+  --text-soft: var(--c-paper1);
+  --text-dim: var(--c-paper0);
+  --text-faint: var(--c-ink6);
+  --money: var(--c-gold3);
+  --money-deep: var(--c-gold2);
+  --income: var(--c-green3);
+  --accent: var(--c-blue3);
+  --danger: var(--c-red2);
+
+  /* One frame pixel: the unit of every outline and bevel. */
+  --px: 3px;
+
+  /* Spacing scale (multiples of 4). */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  /*
+   * Type, all bundled pixel fonts:
+   * - Jersey 10 for numbers, prices, buttons and big headings: chunky, clear digits.
+   * - Pixelify Sans for names and running text.
+   * - Silkscreen for tiny all-caps labels.
+   */
+  --font-num: "Jersey 10", "Pixelify Sans", ui-monospace, monospace;
+  --font-pixel: "Pixelify Sans", ui-monospace, "Courier New", monospace;
+  --font-caps: "Silkscreen", "Pixelify Sans", ui-monospace, monospace;
+  --text-xs: 12px;
+  --text-sm: 15px;
+  --text-md: 17px;
+  --text-lg: 22px;
+  --text-xl: 30px;
+  --text-xxl: 44px;
+  /* Jersey 10 runs small: its own scale. */
+  --num-sm: 20px;
+  --num-md: 24px;
+  --num-lg: 32px;
+  --num-xl: 46px;
+
+  /* Motion: stepped, like sprite animation. */
+  --step-fast: 120ms;
+  --step: 220ms;
+
+  /* Layout. */
+  --topbar-h: 76px;
+  --panel-w: 420px;
+}
+
+@media (max-width: 860px) {
+  :root {
+    --px: 2px;
+    --topbar-h: 64px;
+    --text-xl: 24px;
+    --text-xxl: 34px;
+    --num-lg: 28px;
+    --num-xl: 38px;
+  }
+}
+
+/* The outlined, notched-corner, bevelled frame every panel, button and window uses. */
+.frame {
+  --frame-bg: var(--surface);
+  --frame-hi: var(--surface-hi);
+  --frame-lo: var(--surface-lo);
+  --frame-line: var(--outline);
+  background: var(--frame-bg);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--frame-line),
+    0 var(--px) 0 0 var(--frame-line),
+    calc(var(--px) * -1) 0 0 0 var(--frame-line),
+    var(--px) 0 0 0 var(--frame-line),
+    inset var(--px) var(--px) 0 0 var(--frame-hi),
+    inset calc(var(--px) * -1) calc(var(--px) * -1) 0 0 var(--frame-lo);
+}
+
+.frame-inset {
+  --frame-bg: var(--well);
+  --frame-hi: var(--c-ink0);
+  --frame-lo: var(--c-ink3);
+}
+
+.frame-gold {
+  --frame-bg: var(--c-ink3);
+  --frame-hi: var(--c-gold3);
+  --frame-lo: var(--c-gold1);
+}

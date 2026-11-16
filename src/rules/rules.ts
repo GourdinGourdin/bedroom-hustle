@@ -1,6 +1,12 @@
 /**
  * The rules of the game. Deterministic: no clocks, timers, randomness or
  * browser APIs. Time enters only through `advance`.
+ *
+ * The game is a list of stages played in order. Every stage runs the same
+ * loop (gigs, automation, skills, equipment, lifestyle ladder); only its
+ * balance table differs. The engine keeps one set of names for the loop
+ * (gig, agent, skill, equipment, lifestyle); each stage's balance carries the
+ * labels the player sees (an Office stage's agents are "Employees").
  */
 
 export interface GigBalance {
@@ -43,26 +49,64 @@ export interface LifestyleBalance {
   price: number;
 }
 
-export interface BalanceTable {
+/**
+ * The words a stage uses for the parts of the loop. The engine always says
+ * gig, agent, skill, equipment and lifestyle; the player reads these.
+ */
+export interface StageLabels {
+  /** Tab title for the gigs, e.g. "Gigs", "Contracts", "Markets". */
+  gigs: string;
+  /** One gig, lower case: "gig", "contract", "market". */
+  gig: string;
+  /** Tab title for automation, e.g. "Agents", "Employees", "Offices". */
+  automation: string;
+  /** One unit of automation, lower case: "agent", "employee", "office". */
+  automationOne: string;
+  /** Verb for buying one, e.g. "Hire", "Deploy", "Open". */
+  automationVerb: string;
+  /** Tab title for skills and equipment together, e.g. "Upgrades". */
+  upgrades: string;
+  /** Section title for skills, e.g. "Skills", "Courses". */
+  skills: string;
+  /** Section title for equipment, e.g. "Equipment", "Software". */
+  equipment: string;
+  /** Tab title for the lifestyle ladder, e.g. "Lifestyle", "Funding". */
+  lifestyle: string;
+}
+
+/** One stage's whole economy: numbers, names and labels. */
+export interface StageBalance {
+  id: string;
+  /** The stage's name as the player sees it: "Screen", "Room". */
+  name: string;
+  /** A one-line description shown when the stage begins. */
+  tagline: string;
+  labels: StageLabels;
   /** Seconds of work one tap adds to the character's current gig. */
   tapSeconds: number;
   /** Each further agent of a gig costs this many times the one before. */
   agentCostGrowth: number;
-  /** The most time away that offline earnings pay for. */
-  offlineCapSeconds: number;
   gigs: GigBalance[];
   skills: SkillBalance[];
   /** The equipment ladder, in the order it must be bought. */
   equipment: EquipmentBalance[];
   /**
-   * Lifestyle items, bought one at a time in this order. Buying the last one
-   * completes the stage.
+   * Lifestyle items, bought one at a time in this order. The last one is the
+   * stage goal: buying it moves the player to the next stage, or ends the game
+   * on the last stage.
    */
   lifestyle: LifestyleBalance[];
 }
 
-export interface GameState {
-  money: number;
+/** The whole game: its stages in the order they are played. */
+export interface GameBalance {
+  /** The most time away that offline earnings pay for. */
+  offlineCapSeconds: number;
+  stages: StageBalance[];
+}
+
+/** What the player has in the stage they are on. Reset when a stage is finished. */
+export interface StageState {
   /** The gig the character is working by hand, if any. */
   currentGig: { gigId: string; elapsedSeconds: number } | null;
   /** Gigs bought with a one-off unlock. Gigs with no unlock price are always open. */
@@ -78,16 +122,32 @@ export interface GameState {
   equipmentIds: string[];
   /** How many lifestyle items are owned. They are bought in order, so these are the first ones. */
   lifestyleOwned: number;
-  /** True once the last lifestyle item is bought. Play continues afterwards. */
-  stageComplete: boolean;
-  /** True from completing the stage until the player dismisses the end screen. */
+}
+
+export interface GameState {
+  money: number;
+  /** Index of the stage being played in the game balance's list. */
+  stageIndex: number;
+  stage: StageState;
+  /** Money per second paid by the stages already finished. */
+  passiveIncomePerSecond: number;
+  /** True once the last stage's goal is bought. Play continues afterwards. */
+  gameComplete: boolean;
+  /** True from completing the game until the player dismisses the end screen. */
   endScreenPending: boolean;
   /** Seconds of play fed to the game through `advance`. */
   playedSeconds: number;
-  /** All money ever earned from gigs, by the character and by agents. Spending does not lower it. */
+  /**
+   * All money ever earned from gigs, agents and passive income. Spending does
+   * not lower it; the casino does not count.
+   */
   moneyEarned: number;
-  /** Gig completions, by the character and by each agent. */
+  /** Gig completions, by the character and by each agent, across all stages. */
   gigsCompleted: number;
+  /** Gig completions by the character's own hand, across all stages. */
+  handGigsCompleted: number;
+  /** What the casino has paid out minus what it has taken. */
+  casinoNet: number;
 }
 
 export interface AgentTeam {
@@ -104,7 +164,12 @@ export type Action =
   | { type: "levelSkill"; skillId: string }
   | { type: "buyEquipment"; equipmentId: string }
   | { type: "buyLifestyle"; itemId: string }
-  | { type: "dismissEndScreen" };
+  | { type: "dismissEndScreen" }
+  /**
+   * The outcome of a casino game: the signed amount won (positive) or lost
+   * (negative). The casino owns the randomness; the rules only apply it.
+   */
+  | { type: "casinoResult"; amount: number };
 
 export interface GigView extends GigBalance {
   /** What one completion pays now, with skill boosts. */
@@ -127,6 +192,8 @@ export interface GigView extends GigBalance {
   canBuyAgent: boolean;
   /** How far along this gig's agents are, from 0 to 1. */
   agentProgress: number;
+  /** Money per second this gig's agents earn together. */
+  agentIncomePerSecond: number;
 }
 
 export interface SkillView extends Omit<SkillBalance, "affects"> {
@@ -153,27 +220,61 @@ export interface LifestyleView extends LifestyleBalance {
   next: boolean;
   /** True when this is the next item and the player has enough money for it. */
   canBuy: boolean;
+  /** True for the stage goal: the last item of the ladder. */
+  goal: boolean;
 }
 
 export interface GameStats {
   playedSeconds: number;
   moneyEarned: number;
   gigsCompleted: number;
-  /** Agents owned across every gig. */
+  /** Gig completions by the character's own hand. */
+  handGigsCompleted: number;
+  /** Agents owned across every gig of the current stage. */
   agentsOwned: number;
+  /** Stages finished so far. */
+  stagesCompleted: number;
+  /** What the casino has paid out minus what it has taken. */
+  casinoNet: number;
+}
+
+/** The stage being played, as the player sees it. */
+export interface StageInfo {
+  id: string;
+  name: string;
+  tagline: string;
+  labels: StageLabels;
+  /** Position in the game, from 0. */
+  index: number;
+  /** How many stages the game has. */
+  count: number;
+  /** True on the last stage, whose goal ends the game. */
+  last: boolean;
 }
 
 export interface GameView {
   money: number;
+  stage: StageInfo;
+  /** The last lifestyle item of the stage, with how close the player is to it. */
+  goal: LifestyleView & {
+    /** Money in hand over the goal's price, from 0 to 1; 1 once owned. */
+    progress: number;
+  };
   lifestyle: LifestyleView[];
-  /** True once the last lifestyle item is bought. */
-  stageComplete: boolean;
-  /** True when the end screen should be on show: the stage is complete and it was not dismissed. */
+  /** True once the last stage's goal is bought. */
+  gameComplete: boolean;
+  /** True when the end screen should be on show: the game is complete and it was not dismissed. */
   showEndScreen: boolean;
   stats: GameStats;
   gigs: GigView[];
-  /** Money per second earned by all agents together. */
+  /** The gig the character is working by hand, if any. */
+  currentGig: GigView | null;
+  /** Money per second earned by this stage's agents together. */
   agentIncomePerSecond: number;
+  /** Money per second paid by the stages already finished. */
+  passiveIncomePerSecond: number;
+  /** Agent income plus passive income: all money earned per second without a hand on it. */
+  incomePerSecond: number;
   skills: SkillView[];
   /** The equipment ladder in order, with what is owned and what is next. */
   equipment: EquipmentView[];
@@ -181,106 +282,162 @@ export interface GameView {
   speedMultiplier: number;
 }
 
-export function createGame(): GameState {
+function createStageState(): StageState {
   return {
-    money: 0,
     currentGig: null,
     unlockedGigIds: [],
     agents: [],
     skillLevels: {},
     equipmentIds: [],
     lifestyleOwned: 0,
-    stageComplete: false,
+  };
+}
+
+/** A new game on the first stage, with nothing owned. */
+export function createGame(): GameState {
+  return {
+    money: 0,
+    stageIndex: 0,
+    stage: createStageState(),
+    passiveIncomePerSecond: 0,
+    gameComplete: false,
     endScreenPending: false,
     playedSeconds: 0,
     moneyEarned: 0,
     gigsCompleted: 0,
+    handGigsCompleted: 0,
+    casinoNet: 0,
   };
 }
 
-export function applyAction(balance: BalanceTable, state: GameState, action: Action): GameState {
+/** The balance of the stage being played. */
+export function currentStage(balance: GameBalance, state: GameState): StageBalance {
+  const stage = balance.stages[state.stageIndex] ?? balance.stages[0];
+  if (!stage) throw new Error("The game balance has no stages");
+  return stage;
+}
+
+/** Returns the state with its stage state replaced by `update` of it. */
+function withStage(state: GameState, update: Partial<StageState>): GameState {
+  return { ...state, stage: { ...state.stage, ...update } };
+}
+
+export function applyAction(balance: GameBalance, state: GameState, action: Action): GameState {
+  const stage = currentStage(balance, state);
+  const own = state.stage;
   switch (action.type) {
     case "startGig": {
       // Starting a different gig switches the character to it: the old one
       // stops and its progress is lost. Only one gig runs at a time.
-      const gig = findGig(balance, action.gigId);
-      if (!gig || !isUnlocked(state, gig)) return state;
-      if (state.currentGig?.gigId === action.gigId) return state;
-      return { ...state, currentGig: { gigId: action.gigId, elapsedSeconds: 0 } };
+      const gig = findGig(stage, action.gigId);
+      if (!gig || !isUnlocked(own, gig)) return state;
+      if (own.currentGig?.gigId === action.gigId) return state;
+      return withStage(state, { currentGig: { gigId: action.gigId, elapsedSeconds: 0 } });
     }
     case "unlockGig": {
-      const gig = findGig(balance, action.gigId);
-      if (!gig || isUnlocked(state, gig) || state.money < gig.unlockPrice) return state;
-      return {
-        ...state,
-        money: state.money - gig.unlockPrice,
-        unlockedGigIds: [...state.unlockedGigIds, gig.id],
-      };
+      const gig = findGig(stage, action.gigId);
+      if (!gig || isUnlocked(own, gig) || state.money < gig.unlockPrice) return state;
+      return withStage(
+        { ...state, money: state.money - gig.unlockPrice },
+        { unlockedGigIds: [...own.unlockedGigIds, gig.id] },
+      );
     }
     case "buyAgent": {
-      const gig = findGig(balance, action.gigId);
-      if (!gig || !isUnlocked(state, gig)) return state;
-      const price = agentPrice(balance, state, gig);
+      const gig = findGig(stage, action.gigId);
+      if (!gig || !isUnlocked(own, gig)) return state;
+      const price = agentPrice(stage, own, gig);
       if (state.money < price) return state;
-      const team = findTeam(state, gig.id);
-      return {
-        ...state,
-        money: state.money - price,
-        agents: team
-          ? state.agents.map((t) => (t === team ? { ...t, count: t.count + 1 } : t))
-          : [...state.agents, { gigId: gig.id, count: 1, elapsedSeconds: 0 }],
-      };
+      const team = findTeam(own, gig.id);
+      return withStage(
+        { ...state, money: state.money - price },
+        {
+          agents: team
+            ? own.agents.map((t) => (t === team ? { ...t, count: t.count + 1 } : t))
+            : [...own.agents, { gigId: gig.id, count: 1, elapsedSeconds: 0 }],
+        },
+      );
     }
     case "levelSkill": {
-      const skill = balance.skills.find((s) => s.id === action.skillId);
+      const skill = stage.skills.find((s) => s.id === action.skillId);
       if (!skill) return state;
-      const price = skillPrice(state, skill);
+      const price = skillPrice(own, skill);
       if (state.money < price) return state;
-      return {
-        ...state,
-        money: state.money - price,
-        skillLevels: { ...state.skillLevels, [skill.id]: skillLevel(state, skill) + 1 },
-      };
+      return withStage(
+        { ...state, money: state.money - price },
+        { skillLevels: { ...own.skillLevels, [skill.id]: skillLevel(own, skill) + 1 } },
+      );
     }
     case "buyEquipment": {
-      const item = nextEquipment(balance, state);
+      const item = nextEquipment(stage, own);
       if (!item || item.id !== action.equipmentId || state.money < item.price) return state;
-      return {
-        ...state,
-        money: state.money - item.price,
-        equipmentIds: [...state.equipmentIds, item.id],
-      };
+      return withStage(
+        { ...state, money: state.money - item.price },
+        { equipmentIds: [...own.equipmentIds, item.id] },
+      );
     }
-    case "buyLifestyle": {
-      // Only the next item in the ladder can be bought.
-      const index = balance.lifestyle.findIndex((item) => item.id === action.itemId);
-      const item = balance.lifestyle[index];
-      if (!item || index !== state.lifestyleOwned || state.money < item.price) return state;
-      const completesStage = index === balance.lifestyle.length - 1 && !state.stageComplete;
-      return {
-        ...state,
-        money: state.money - item.price,
-        lifestyleOwned: index + 1,
-        stageComplete: state.stageComplete || completesStage,
-        endScreenPending: state.endScreenPending || completesStage,
-      };
-    }
+    case "buyLifestyle":
+      return buyLifestyle(balance, state, action.itemId);
     case "dismissEndScreen":
       return state.endScreenPending ? { ...state, endScreenPending: false } : state;
     case "tap":
       // Tapping speeds up only the character's own gig, never the agents.
-      return workCurrentGig(balance, state, balance.tapSeconds);
+      return workCurrentGig(stage, state, stage.tapSeconds);
+    case "casinoResult": {
+      if (!Number.isFinite(action.amount)) return state;
+      // A loss never takes money below zero; the stat records what really moved.
+      const money = Math.max(0, state.money + action.amount);
+      return { ...state, money, casinoNet: state.casinoNet + (money - state.money) };
+    }
   }
 }
 
-export function advance(balance: BalanceTable, state: GameState, seconds: number): GameState {
+/**
+ * Buys the next lifestyle item. The last one is the stage goal: on a stage
+ * with a next stage it moves the player there, keeping the money left and
+ * adding this stage's agent income to passive income; on the last stage it
+ * completes the game.
+ */
+function buyLifestyle(balance: GameBalance, state: GameState, itemId: string): GameState {
+  const stage = currentStage(balance, state);
+  const index = stage.lifestyle.findIndex((item) => item.id === itemId);
+  const item = stage.lifestyle[index];
+  if (!item || index !== state.stage.lifestyleOwned || state.money < item.price) return state;
+  const paid = withStage({ ...state, money: state.money - item.price }, { lifestyleOwned: index + 1 });
+  if (index < stage.lifestyle.length - 1) return paid;
+
+  const hasNextStage = state.stageIndex < balance.stages.length - 1;
+  if (hasNextStage) {
+    return {
+      ...paid,
+      stageIndex: state.stageIndex + 1,
+      stage: createStageState(),
+      passiveIncomePerSecond: state.passiveIncomePerSecond + agentIncome(stage, state.stage),
+    };
+  }
+  if (state.gameComplete) return paid;
+  return { ...paid, gameComplete: true, endScreenPending: true };
+}
+
+export function advance(balance: GameBalance, state: GameState, seconds: number): GameState {
   if (!(seconds > 0)) return state;
-  const worked = workAgents(balance, workCurrentGig(balance, state, seconds), seconds);
+  const stage = currentStage(balance, state);
+  const worked = payPassive(workAgents(stage, workCurrentGig(stage, state, seconds), seconds), seconds);
   return { ...worked, playedSeconds: worked.playedSeconds + seconds };
 }
 
 /**
- * Pays for gig completions. The one place money is earned, so the
+ * Credits the time the player was away (game closed or tab hidden). Only
+ * agents and passive income work while the player is away, and only up to
+ * the offline cap; the character's own gig stays where it was left.
+ */
+export function advanceAway(balance: GameBalance, state: GameState, secondsAway: number): GameState {
+  const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
+  if (!(seconds > 0)) return state;
+  return payPassive(workAgents(currentStage(balance, state), state, seconds), seconds);
+}
+
+/**
+ * Pays for gig completions. The one place gig money is earned, so the
  * money-earned and gigs-completed stats count every source.
  */
 function earn(state: GameState, completions: number, payout: number): GameState {
@@ -294,112 +451,134 @@ function earn(state: GameState, completions: number, payout: number): GameState 
   };
 }
 
-/**
- * Credits the time the player was away (game closed or tab hidden). Only
- * agents work while the player is away, and only up to the offline cap; the
- * character's own gig stays where it was left.
- */
-export function advanceAway(balance: BalanceTable, state: GameState, secondsAway: number): GameState {
-  const seconds = Math.min(secondsAway, balance.offlineCapSeconds);
-  if (!(seconds > 0)) return state;
-  return workAgents(balance, state, seconds);
+/** Pays the passive income of finished stages for some seconds. */
+function payPassive(state: GameState, seconds: number): GameState {
+  const amount = state.passiveIncomePerSecond * seconds;
+  if (!(amount > 0)) return state;
+  return { ...state, money: state.money + amount, moneyEarned: state.moneyEarned + amount };
 }
 
 /** Adds seconds of work to every agent, paying each agent for each completion. */
-function workAgents(balance: BalanceTable, state: GameState, seconds: number): GameState {
-  if (state.agents.length === 0) return state;
+function workAgents(stage: StageBalance, state: GameState, seconds: number): GameState {
+  if (state.stage.agents.length === 0) return state;
   let paid = state;
-  const agents = state.agents.map((team) => {
-    const gig = findGig(balance, team.gigId);
+  const agents = state.stage.agents.map((team) => {
+    const gig = findGig(stage, team.gigId);
     if (!gig) return team;
-    const duration = gigDuration(balance, state, gig);
+    const duration = gigDuration(stage, state.stage, gig);
     const total = team.elapsedSeconds + seconds;
     const completions = Math.floor(total / duration);
-    paid = earn(paid, completions * team.count, gigPayout(balance, state, gig));
+    paid = earn(paid, completions * team.count, gigPayout(stage, state.stage, gig));
     return { ...team, elapsedSeconds: total - completions * duration };
   });
-  return { ...paid, agents };
+  return withStage(paid, { agents });
 }
 
 /** Adds seconds of work to the character's gig, paying out each completion. */
-function workCurrentGig(balance: BalanceTable, state: GameState, seconds: number): GameState {
-  if (!state.currentGig) return state;
-  const gig = findGig(balance, state.currentGig.gigId);
+function workCurrentGig(stage: StageBalance, state: GameState, seconds: number): GameState {
+  const current = state.stage.currentGig;
+  if (!current) return state;
+  const gig = findGig(stage, current.gigId);
   if (!gig) return state;
-  const duration = gigDuration(balance, state, gig);
-  const total = state.currentGig.elapsedSeconds + seconds;
+  const duration = gigDuration(stage, state.stage, gig);
+  const total = current.elapsedSeconds + seconds;
   const completions = Math.floor(total / duration);
-  return {
-    ...earn(state, completions, gigPayout(balance, state, gig)),
-    currentGig: {
-      ...state.currentGig,
-      elapsedSeconds: total - completions * duration,
-    },
-  };
+  const paid = earn(state, completions, gigPayout(stage, state.stage, gig));
+  return withStage(
+    { ...paid, handGigsCompleted: paid.handGigsCompleted + Math.max(0, completions) },
+    { currentGig: { ...current, elapsedSeconds: total - completions * duration } },
+  );
 }
 
-export function readGame(balance: BalanceTable, state: GameState): GameView {
+export function readGame(balance: GameBalance, state: GameState): GameView {
+  const stage = currentStage(balance, state);
+  const own = state.stage;
+  const lifestyle = stage.lifestyle.map((item, index): LifestyleView => {
+    const next = index === own.lifestyleOwned;
+    return {
+      ...item,
+      owned: index < own.lifestyleOwned,
+      next,
+      canBuy: next && state.money >= item.price,
+      goal: index === stage.lifestyle.length - 1,
+    };
+  });
+  const goalItem = lifestyle[lifestyle.length - 1];
+  if (!goalItem) throw new Error(`Stage ${stage.id} has no stage goal`);
+
+  const gigs = stage.gigs.map((gig): GigView => {
+    const working = own.currentGig?.gigId === gig.id;
+    const unlocked = isUnlocked(own, gig);
+    const price = agentPrice(stage, own, gig);
+    const team = findTeam(own, gig.id);
+    const duration = gigDuration(stage, own, gig);
+    const payout = gigPayout(stage, own, gig);
+    return {
+      ...gig,
+      payout,
+      durationSeconds: duration,
+      working,
+      // A purchase that shortens the gig can leave it past its end until
+      // the next moment of work pays it, so progress is capped at 1.
+      progress: working ? Math.min((own.currentGig?.elapsedSeconds ?? 0) / duration, 1) : 0,
+      unlocked,
+      canUnlock: !unlocked && state.money >= gig.unlockPrice,
+      agentCount: team?.count ?? 0,
+      agentPrice: price,
+      canBuyAgent: unlocked && state.money >= price,
+      agentProgress: Math.min((team?.elapsedSeconds ?? 0) / duration, 1),
+      agentIncomePerSecond: ((team?.count ?? 0) * payout) / duration,
+    };
+  });
+  const agentIncomePerSecond = agentIncome(stage, own);
+
   return {
     money: state.money,
-    lifestyle: balance.lifestyle.map((item, index) => {
-      const next = index === state.lifestyleOwned;
-      return {
-        ...item,
-        owned: index < state.lifestyleOwned,
-        next,
-        canBuy: next && state.money >= item.price,
-      };
-    }),
-    stageComplete: state.stageComplete,
+    stage: {
+      id: stage.id,
+      name: stage.name,
+      tagline: stage.tagline,
+      labels: stage.labels,
+      index: state.stageIndex,
+      count: balance.stages.length,
+      last: state.stageIndex === balance.stages.length - 1,
+    },
+    goal: {
+      ...goalItem,
+      progress: goalItem.owned ? 1 : Math.min(state.money / goalItem.price, 1),
+    },
+    lifestyle,
+    gameComplete: state.gameComplete,
     showEndScreen: state.endScreenPending,
     stats: {
       playedSeconds: state.playedSeconds,
       moneyEarned: state.moneyEarned,
       gigsCompleted: state.gigsCompleted,
-      agentsOwned: state.agents.reduce((sum, team) => sum + team.count, 0),
+      handGigsCompleted: state.handGigsCompleted,
+      agentsOwned: own.agents.reduce((sum, team) => sum + team.count, 0),
+      stagesCompleted: state.stageIndex + (state.gameComplete ? 1 : 0),
+      casinoNet: state.casinoNet,
     },
-    agentIncomePerSecond: balance.gigs.reduce(
-      (sum, gig) =>
-        sum + agentCount(state, gig.id) * (gigPayout(balance, state, gig) / gigDuration(balance, state, gig)),
-      0,
-    ),
-    gigs: balance.gigs.map((gig) => {
-      const working = state.currentGig?.gigId === gig.id;
-      const unlocked = isUnlocked(state, gig);
-      const price = agentPrice(balance, state, gig);
-      const team = findTeam(state, gig.id);
-      const duration = gigDuration(balance, state, gig);
-      return {
-        ...gig,
-        payout: gigPayout(balance, state, gig),
-        durationSeconds: duration,
-        working,
-        // A purchase that shortens the gig can leave it past its end until
-        // the next moment of work pays it, so progress is capped at 1.
-        progress: working ? Math.min((state.currentGig?.elapsedSeconds ?? 0) / duration, 1) : 0,
-        unlocked,
-        canUnlock: !unlocked && state.money >= gig.unlockPrice,
-        agentCount: team?.count ?? 0,
-        agentPrice: price,
-        canBuyAgent: unlocked && state.money >= price,
-        agentProgress: Math.min((team?.elapsedSeconds ?? 0) / duration, 1),
-      };
-    }),
-    equipment: balance.equipment.map((item) => {
-      const next = nextEquipment(balance, state)?.id === item.id;
+    gigs,
+    currentGig: gigs.find((gig) => gig.working) ?? null,
+    agentIncomePerSecond,
+    passiveIncomePerSecond: state.passiveIncomePerSecond,
+    incomePerSecond: agentIncomePerSecond + state.passiveIncomePerSecond,
+    equipment: stage.equipment.map((item) => {
+      const next = nextEquipment(stage, own)?.id === item.id;
       return {
         ...item,
-        owned: state.equipmentIds.includes(item.id),
+        owned: own.equipmentIds.includes(item.id),
         next,
         canBuy: next && state.money >= item.price,
       };
     }),
-    speedMultiplier: speedMultiplier(balance, state),
-    skills: balance.skills.map((skill) => {
-      const nextPrice = skillPrice(state, skill);
-      const levelledUp: GameState = {
-        ...state,
-        skillLevels: { ...state.skillLevels, [skill.id]: skillLevel(state, skill) + 1 },
+    speedMultiplier: speedMultiplier(stage, own),
+    skills: stage.skills.map((skill) => {
+      const nextPrice = skillPrice(own, skill);
+      const levelledUp: StageState = {
+        ...own,
+        skillLevels: { ...own.skillLevels, [skill.id]: skillLevel(own, skill) + 1 },
       };
       return {
         id: skill.id,
@@ -407,20 +586,28 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
         baseCost: skill.baseCost,
         costGrowth: skill.costGrowth,
         payoutBoostPerLevel: skill.payoutBoostPerLevel,
-        level: skillLevel(state, skill),
+        level: skillLevel(own, skill),
         nextPrice,
         canLevel: state.money >= nextPrice,
-        affects: balance.gigs
+        affects: stage.gigs
           .filter((gig) => skill.affects.includes(gig.id))
           .map((gig) => ({
             gigId: gig.id,
             name: gig.name,
-            payout: gigPayout(balance, state, gig),
-            nextPayout: gigPayout(balance, levelledUp, gig),
+            payout: gigPayout(stage, own, gig),
+            nextPayout: gigPayout(stage, levelledUp, gig),
           })),
       };
     }),
   };
+}
+
+/** Money per second earned by all of a stage's agents together. */
+function agentIncome(stage: StageBalance, own: StageState): number {
+  return stage.gigs.reduce(
+    (sum, gig) => sum + agentCount(own, gig.id) * (gigPayout(stage, own, gig) / gigDuration(stage, own, gig)),
+    0,
+  );
 }
 
 /**
@@ -428,11 +615,11 @@ export function readGame(balance: BalanceTable, state: GameState): GameView {
  * place a payout is worked out: the character's gigs and agents' gigs both
  * use it.
  */
-export function gigPayout(balance: BalanceTable, state: GameState, gig: GigBalance): number {
+function gigPayout(stage: StageBalance, own: StageState, gig: GigBalance): number {
   let payout = gig.payout;
-  for (const skill of balance.skills) {
+  for (const skill of stage.skills) {
     if (skill.affects.includes(gig.id)) {
-      payout *= 1 + skillLevel(state, skill) * skill.payoutBoostPerLevel;
+      payout *= 1 + skillLevel(own, skill) * skill.payoutBoostPerLevel;
     }
   }
   return payout;
@@ -443,52 +630,52 @@ export function gigPayout(balance: BalanceTable, state: GameState, gig: GigBalan
  * one place a gig's duration is worked out: the character's gig, agents'
  * earnings and income per second all use it.
  */
-export function gigDuration(balance: BalanceTable, state: GameState, gig: GigBalance): number {
-  return gig.durationSeconds / speedMultiplier(balance, state);
+function gigDuration(stage: StageBalance, own: StageState, gig: GigBalance): number {
+  return gig.durationSeconds / speedMultiplier(stage, own);
 }
 
 /** The speed of the furthest equipment owned up the ladder; 1 with none. */
-function speedMultiplier(balance: BalanceTable, state: GameState): number {
+function speedMultiplier(stage: StageBalance, own: StageState): number {
   let speed = 1;
-  for (const item of balance.equipment) {
-    if (state.equipmentIds.includes(item.id)) speed = item.speedMultiplier;
+  for (const item of stage.equipment) {
+    if (own.equipmentIds.includes(item.id)) speed = item.speedMultiplier;
   }
   return speed;
 }
 
 /** The first item on the ladder not yet owned, if any is left. */
-function nextEquipment(balance: BalanceTable, state: GameState): EquipmentBalance | undefined {
-  return balance.equipment.find((item) => !state.equipmentIds.includes(item.id));
+function nextEquipment(stage: StageBalance, own: StageState): EquipmentBalance | undefined {
+  return stage.equipment.find((item) => !own.equipmentIds.includes(item.id));
 }
 
-function skillLevel(state: GameState, skill: SkillBalance): number {
-  const level = state.skillLevels[skill.id];
+function skillLevel(own: StageState, skill: SkillBalance): number {
+  const level = own.skillLevels[skill.id];
   return typeof level === "number" && Number.isFinite(level) && level > 0 ? level : 0;
 }
 
-function skillPrice(state: GameState, skill: SkillBalance): number {
-  return skill.baseCost * skill.costGrowth ** skillLevel(state, skill);
+function skillPrice(own: StageState, skill: SkillBalance): number {
+  return skill.baseCost * skill.costGrowth ** skillLevel(own, skill);
 }
 
-function findGig(balance: BalanceTable, gigId: string): GigBalance | undefined {
-  return balance.gigs.find((gig) => gig.id === gigId);
+function findGig(stage: StageBalance, gigId: string): GigBalance | undefined {
+  return stage.gigs.find((gig) => gig.id === gigId);
 }
 
-function findTeam(state: GameState, gigId: string): AgentTeam | undefined {
-  return state.agents.find((team) => team.gigId === gigId);
+function findTeam(own: StageState, gigId: string): AgentTeam | undefined {
+  return own.agents.find((team) => team.gigId === gigId);
 }
 
-function agentCount(state: GameState, gigId: string): number {
-  return findTeam(state, gigId)?.count ?? 0;
+function agentCount(own: StageState, gigId: string): number {
+  return findTeam(own, gigId)?.count ?? 0;
 }
 
 /** The next agent of a gig costs more than the last, rounded up to whole money. */
-function agentPrice(balance: BalanceTable, state: GameState, gig: GigBalance): number {
-  return Math.ceil(gig.agentBaseCost * balance.agentCostGrowth ** agentCount(state, gig.id));
+function agentPrice(stage: StageBalance, own: StageState, gig: GigBalance): number {
+  return Math.ceil(gig.agentBaseCost * stage.agentCostGrowth ** agentCount(own, gig.id));
 }
 
-function isUnlocked(state: GameState, gig: GigBalance): boolean {
-  return gig.unlockPrice <= 0 || state.unlockedGigIds.includes(gig.id);
+function isUnlocked(own: StageState, gig: GigBalance): boolean {
+  return gig.unlockPrice <= 0 || own.unlockedGigIds.includes(gig.id);
 }
 
 /**
@@ -496,15 +683,28 @@ function isUnlocked(state: GameState, gig: GigBalance): boolean {
  * would make older saves load wrongly; saves from any other version are
  * discarded for a new game. Adding new state does not need a bump: a save
  * that lacks it gets the new-game value.
+ *
+ * Version 2: the game became a list of stages (version one was one bedroom).
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+
+/** Marks a part of the save shape that may also be `null`. */
+class Nullable {
+  constructor(readonly shape: unknown) {}
+}
 
 /**
- * Example values for state that is `null` in a new game, so a save can be
- * checked against their shape when they are set.
+ * The shape a saved game must have: an example of every value, with
+ * `Nullable` where a value may be `null`. Values are checked against it on
+ * load.
  */
-const NULLABLE_SHAPES: Partial<Record<keyof GameState, unknown>> = {
-  currentGig: { gigId: "", elapsedSeconds: 0 },
+const SAVE_SHAPE: Record<keyof GameState, unknown> = {
+  ...createGame(),
+  stage: {
+    ...createStageState(),
+    currentGig: new Nullable({ gigId: "", elapsedSeconds: 0 }),
+    agents: [{ gigId: "", count: 0, elapsedSeconds: 0 }],
+  },
 };
 
 /** Turns the whole game state into text for browser storage. */
@@ -513,10 +713,11 @@ export function saveGame(state: GameState): string {
 }
 
 /**
- * Restores a game from saved text. A missing, corrupt or other-version save
- * gives a new game, never a broken one.
+ * Restores a game from saved text. A missing, corrupt or other-version save,
+ * or one on a stage this balance does not have, gives a new game, never a
+ * broken one.
  */
-export function loadGame(text: string | null): GameState {
+export function loadGame(balance: GameBalance, text: string | null): GameState {
   const fresh = createGame();
   if (!text) return fresh;
   let save: unknown;
@@ -527,14 +728,14 @@ export function loadGame(text: string | null): GameState {
   }
   if (!isRecord(save) || save.version !== SAVE_VERSION || !isRecord(save.state)) return fresh;
 
-  const loaded: Record<string, unknown> = { ...fresh, ...save.state };
-  for (const [key, newValue] of Object.entries(fresh)) {
-    const shape = newValue ?? NULLABLE_SHAPES[key as keyof GameState];
-    const value = loaded[key];
-    if (value === null && newValue === null) continue;
-    if (!matchesShape(value, shape)) return fresh;
+  const savedStage = isRecord(save.state.stage) ? save.state.stage : {};
+  const loaded = { ...fresh, ...save.state, stage: { ...fresh.stage, ...savedStage } };
+  if (!matchesShape(loaded, SAVE_SHAPE)) return fresh;
+  const state = loaded as GameState;
+  if (!Number.isInteger(state.stageIndex) || state.stageIndex < 0 || state.stageIndex >= balance.stages.length) {
+    return fresh;
   }
-  return loaded as unknown as GameState;
+  return state;
 }
 
 /**
@@ -542,6 +743,7 @@ export function loadGame(text: string | null): GameState {
  * finite numbers, and for objects every example key matching in turn.
  */
 function matchesShape(value: unknown, example: unknown): boolean {
+  if (example instanceof Nullable) return value === null || matchesShape(value, example.shape);
   if (example === undefined || example === null) return true;
   if (typeof example === "number") return typeof value === "number" && Number.isFinite(value);
   if (Array.isArray(example)) {
@@ -550,6 +752,10 @@ function matchesShape(value: unknown, example: unknown): boolean {
   }
   if (isRecord(example)) {
     if (!isRecord(value)) return false;
+    // An empty example object (skill levels) is a map: every value a number.
+    if (Object.keys(example).length === 0) {
+      return Object.values(value).every((inner) => typeof inner === "number" && Number.isFinite(inner));
+    }
     return Object.entries(example).every(([key, inner]) => matchesShape(value[key], inner));
   }
   return typeof value === typeof example;

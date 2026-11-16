@@ -1,4 +1,4 @@
-const UNITS = ["", "K", "M", "B", "T"];
+const UNITS = ["", "K", "M", "B", "T", "Qa", "Qi"];
 
 /** Money in short form: $999, $1.2K, $3.4M. Rounds down, so it never overstates. */
 export function formatMoney(amount: number): string {
@@ -32,4 +32,11 @@ export function formatPayout(amount: number): string {
 /** A gig's duration in seconds, to one decimal at most: 2s, 1.6s, 13.3s. */
 export function formatDuration(seconds: number): string {
   return `${Math.round(Math.max(0, seconds) * 10) / 10}s`;
+}
+
+/** A signed amount of money: +$1.2K, -$300, $0. For the casino net. */
+export function formatSignedMoney(amount: number): string {
+  if (amount > 0) return `+${formatMoney(amount)}`;
+  if (amount < 0) return `-${formatMoney(-amount)}`;
+  return "$0";
 }
