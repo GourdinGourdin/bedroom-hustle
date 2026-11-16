@@ -11,7 +11,9 @@ import type { StageBalance } from "../../rules/rules";
  *   stage goal "Set up a real desk".
  *
  * Every item here has something on the desktop that shows it (see View.tsx).
- * Tuned with the other stages by prototype/economy/play-game.ts (ticket 07).
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * (ticket playtest-1/04): the stage starts from $0 and takes its target
+ * length; check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "screen",

@@ -27,13 +27,12 @@
 // 3. The pace. Lifestyle items earn nothing: the four before the goal are
 //    priced at IMPULSE seconds of income at 1/5 to 4/5 of the stage, so they
 //    are bought then; the goal is priced so the stage takes its target length.
-// 4. The exponent is chosen so the final save for the goal stays short:
-//    the last purchase before the goal pays back in about GOAL_PAYBACK.
+// 4. The exponent: --exponent=<x> sets it; without it, it is searched so the
+//    last purchase before the goal pays back in about GOAL_PAYBACK. The
+//    shipped stages use 4 (Screen) and 4.5 (Room, Office, World).
 
 import { gameBalance } from "../../src/stages/gameBalance.ts";
-import { createGame } from "../../src/rules/rules.ts";
 import type { Action, GameState, StageBalance } from "../../src/rules/rules.ts";
-import { nice } from "./ladder.ts";
 import { KEEN, TRACE_SECONDS, check, clock, incomeOf, money, playStage, trialOf } from "./sim.ts";
 import {
   AGENT_COST_GROWTH,
@@ -45,6 +44,13 @@ import {
   targetMinutes,
 } from "./targets.ts";
 import { writeBalance } from "./write.ts";
+
+/** Rounds a price to two significant figures, so the tables stay readable. */
+export function nice(x: number): number {
+  if (x <= 0) return x;
+  const p = 10 ** (Math.floor(Math.log10(x)) - 1);
+  return Math.round(x / p) * p;
+}
 
 const NEVER = 1e300;
 /** A price that is as good as free but still a price (a gig priced 0 is open from the start). */
@@ -224,5 +230,4 @@ if (id) {
     writeBalance(`src/stages/${id}/balance.ts`, stage);
     console.log(`  written to src/stages/${id}/balance.ts`);
   }
-  void createGame;
 }

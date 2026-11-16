@@ -7,7 +7,9 @@ import type { StageBalance } from "../../rules/rules";
  * infrastructure; its lifestyle ladder is the landmarks of a global company.
  * The last landmark is the final stage goal: buying it ends the game.
  *
- * Tuned with the other stages by prototype/economy/play-game.ts (ticket 07).
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * (ticket playtest-1/04): the stage starts from $0 and takes its target
+ * length; check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "world",

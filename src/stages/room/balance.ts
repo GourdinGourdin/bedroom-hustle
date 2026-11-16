@@ -2,10 +2,10 @@ import type { StageBalance } from "../../rules/rules";
 
 /**
  * The Room stage's economy: version one's bedroom. Names are the satirical
- * ones the author approved in version one; numbers were retuned in ticket 07
- * (five times version one's scale) because the player now arrives with money
- * and passive income from the Screen stage. Tuned with the other stages by
- * prototype/economy/play-game.ts.
+ * ones the author approved in version one.
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * (ticket playtest-1/04): the stage starts from $0 and takes its target
+ * length; check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "room",
