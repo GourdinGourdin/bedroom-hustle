@@ -8,11 +8,9 @@ import { betOdds, betWins, pocketColor, spinPayout } from "./roulette";
 import type { RouletteBet } from "./roulette";
 import { CHIPS } from "./sprites";
 import { pocketAngle, Wheel } from "./Wheel";
-import type { WheelPose } from "./Wheel";
+import type { WheelPose, WheelSpin } from "./Wheel";
 
-interface Spin {
-  id: number;
-  number: number;
+interface Spin extends WheelSpin {
   stake: number;
   bet: RouletteBet;
 }
@@ -117,7 +115,7 @@ export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotio
     setLast(null);
     setBanner(false);
     setPose((p) => ({ ...p, lit: -1 }));
-    setSpin({ id: nextId.current++, number, stake: bet, bet: choice });
+    setSpin({ id: nextId.current++, number, startedAt: performance.now(), stake: bet, bet: choice });
   };
 
   const stake = spin ? liveStake(spin.stake, money) : bet;
@@ -154,7 +152,7 @@ export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotio
           <div className="casino-wheel-frame">
             <Wheel
               rest={pose}
-              spin={spin ? { number: spin.number, id: spin.id } : null}
+              spin={spin}
               onLanded={onLanded}
               reducedMotion={reducedMotion}
               scale={wheelScale}

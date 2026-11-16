@@ -3,11 +3,10 @@ import type { ReactNode } from "react";
 import { PixelIcon, PixelScene } from "../../art";
 import type { PixelSprite } from "../../art";
 import type { GameView, GigView } from "../../rules/rules";
-import { ProgressBar, Window, formatIncome, formatMoney, formatPayout } from "../../ui/kit";
+import { ProgressBar, formatIncome, formatMoney, formatPayout } from "../../ui/kit";
 import { icons } from "./icons";
 import {
   CASSETTE_ICON,
-  GIFT_ICON,
   START_BOLT,
   TRAY_BATTERY,
   TRAY_HEADPHONES,
@@ -20,7 +19,7 @@ import type { WallpaperData } from "./wallpaper";
 
 /*
  * The pieces of the desktop around the Claude window: wallpaper, icons,
- * widgets, the pop-up ad, the dock of saved prompts and the taskbar. Each
+ * widgets, the dock of saved prompts and the taskbar. Each
  * draws only from what it is given; none of them holds game state.
  */
 
@@ -212,50 +211,6 @@ export function WebcamWidget({ reducedMotion }: { reducedMotion: boolean }) {
       </div>
       <p className="screen-cam-caption">Lighting: founder. Room: hidden.</p>
     </Widget>
-  );
-}
-
-// --- Pop-up ad -------------------------------------------------------------
-
-const ADS = [
-  { title: "!! WINNER !!", text: "You are visitor 1,000,000! Claim your FREE GPU now", cta: "CLAIM" },
-  { title: "Hot offer", text: "AI agents in YOUR area want to automate you", cta: "MEET THEM" },
-  { title: "Limited time", text: "Make $10K/day with this ONE prompt (gurus hate it)", cta: "LEARN MORE" },
-];
-
-/**
- * The ad that keeps popping up until the ad blocker is bought. Closing it
- * only buys half a minute.
- */
-export function AdPopup({ reducedMotion }: { reducedMotion: boolean }) {
-  const [hiddenUntil, setHiddenUntil] = useState(0);
-  const [index, setIndex] = useState(0);
-  const [, setNow] = useState(0);
-  useEffect(() => {
-    if (!hiddenUntil) return;
-    const timer = setTimeout(() => {
-      setIndex((i) => (i + 1) % ADS.length);
-      setHiddenUntil(0);
-      setNow(Date.now());
-    }, Math.max(0, hiddenUntil - Date.now()));
-    return () => clearTimeout(timer);
-  }, [hiddenUntil]);
-  if (hiddenUntil) return null;
-  const ad = ADS[index]!;
-  return (
-    <div className="screen-ad" data-still={reducedMotion || undefined}>
-      <Window title={ad.title} icon={GIFT_ICON} active onClose={() => setHiddenUntil(Date.now() + 30_000)}>
-        <div className="screen-ad-body">
-          <span className="screen-ad-gift">
-            <PixelIcon sprite={GIFT_ICON} scale={2} />
-          </span>
-          <p>{ad.text}</p>
-          <button type="button" className="screen-ad-cta" onClick={() => setIndex((i) => (i + 1) % ADS.length)}>
-            {ad.cta}
-          </button>
-        </div>
-      </Window>
-    </div>
   );
 }
 

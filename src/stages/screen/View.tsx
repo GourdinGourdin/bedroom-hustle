@@ -4,7 +4,6 @@ import { CasinoWindow } from "../../casino";
 import type { StageViewProps } from "../types";
 import { ClaudeWindow } from "./ClaudeWindow";
 import {
-  AdPopup,
   DeliveryToast,
   DesktopIcon,
   MugWidget,
@@ -18,6 +17,8 @@ import {
 import type { Delivery } from "./desktop";
 import { claudeAppIcon, icons } from "./icons";
 import { CLIENT_REPLIES } from "./scripts";
+import { spamPopupDue } from "./spam";
+import { SpamPopup } from "./SpamPopup";
 import { CERT_ICON, DOC_ICON, FOLDER_ICON, TRASH_ICON } from "./sprites";
 import "./screen.css";
 
@@ -39,7 +40,7 @@ const TOAST_SHOW_MS = 3600;
  * bought shows up on the desktop:
  * - saved prompts light up slots in the dock above the taskbar,
  * - courses leave certificates among the icons,
- * - software changes the screen: the ad blocker removes the pop-up ad, the
+ * - software changes the screen: the ad blocker shows in the tray, the
  *   Wi-Fi fills the tray's bars, the code editor adds an icon, the paid plan
  *   turns Claude's window gold,
  * - comforts change the desk: a new wallpaper, a mug, a music player, a
@@ -48,7 +49,17 @@ const TOAST_SHOW_MS = 3600;
 export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
   const [casinoOpen, setCasinoOpen] = useState(false);
   const [front, setFront] = useState<"claude" | "casino">("claude");
+  const [claudeMin, setClaudeMin] = useRememberedFlag("screen-claude-min");
   const [selected, setSelected] = useState<string | null>(null);
+  // The spam pop-up appears once per game. The rules remember it at once, so
+  // the view keeps it open itself until the player closes it.
+  const [spamOpen, setSpamOpen] = useState(false);
+  const spamDue = spamPopupDue(view);
+  useEffect(() => {
+    if (!spamDue) return;
+    setSpamOpen(true);
+    act({ type: "spamPopupShown" });
+  }, [spamDue, act]);
   const delivery = useDeliveries(view.stats.handGigsCompleted, view.currentGig?.name ?? "", view.currentGig?.payout ?? 0);
 
   const has = (id: string) => view.equipment.some((item) => item.id === id && item.owned) || view.lifestyle.some((item) => item.id === id && item.owned);
@@ -78,7 +89,10 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             open
             selected={selected === "claude"}
             onSelect={() => setSelected("claude")}
-            onOpen={() => setFront("claude")}
+            onOpen={() => {
+              setFront("claude");
+              setClaudeMin(false);
+            }}
           />
           <DesktopIcon
             sprite={CARDS_ICON}
@@ -126,9 +140,18 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             reducedMotion={reducedMotion}
             act={act}
             onFocus={() => setFront("claude")}
+            minimised={claudeMin}
+            onToggleMinimised={() => setClaudeMin(!claudeMin)}
           />
-          {/* Ads find you once you are busy, never before the first gig. */}
-          {!adblock && view.currentGig && <AdPopup reducedMotion={reducedMotion} />}
+          {spamOpen && (
+            <SpamPopup
+              money={view.money}
+              adblock={adblock}
+              reducedMotion={reducedMotion}
+              onScam={() => act({ type: "spamPopupScam" })}
+              onClose={() => setSpamOpen(false)}
+            />
+          )}
           {casinoOpen && (
             <div className="screen-casino" onPointerDown={() => setFront("casino")}>
               <CasinoWindow
@@ -151,7 +174,14 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
       <Taskbar
         claudeFront={front === "claude" || !casinoOpen}
         casinoOpen={casinoOpen}
-        onClaude={() => setFront("claude")}
+        onClaude={() => {
+          // As on a real taskbar: the front window minimises, any other comes forward.
+          if (front === "claude" || !casinoOpen) setClaudeMin(!claudeMin);
+          else {
+            setFront("claude");
+            setClaudeMin(false);
+          }
+        }}
         onCasino={() => setFront("casino")}
         adblock={adblock}
         goodWifi={goodWifi}
@@ -188,4 +218,24 @@ function useDeliveries(handCompleted: number, gigName: string, payout: number): 
     return () => clearTimeout(timer);
   }, [delivery]);
   return delivery;
+}
+
+/** A view preference kept in this browser only; works (unremembered) without storage. */
+function useRememberedFlag(key: string): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean) => {
+    setOn(next);
+    try {
+      localStorage.setItem(key, next ? "1" : "0");
+    } catch {
+      // Storage blocked: the choice lasts until reload.
+    }
+  };
+  return [on, set];
 }

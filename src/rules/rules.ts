@@ -148,6 +148,8 @@ export interface GameState {
   handGigsCompleted: number;
   /** What the casino has paid out minus what it has taken. */
   casinoNet: number;
+  /** True once the Screen stage's spam pop-up has appeared; it appears once per game. */
+  spamPopupSeen: boolean;
 }
 
 export interface AgentTeam {
@@ -169,7 +171,11 @@ export type Action =
    * The outcome of a casino game: the signed amount won (positive) or lost
    * (negative). The casino owns the randomness; the rules only apply it.
    */
-  | { type: "casinoResult"; amount: number };
+  | { type: "casinoResult"; amount: number }
+  /** The spam pop-up has appeared: it never appears again. */
+  | { type: "spamPopupShown" }
+  /** The player clicked through the spam pop-up: all the money in hand is gone. */
+  | { type: "spamPopupScam" };
 
 export interface GigView extends GigBalance {
   /** What one completion pays now, with skill boosts. */
@@ -265,6 +271,8 @@ export interface GameView {
   gameComplete: boolean;
   /** True when the end screen should be on show: the game is complete and it was not dismissed. */
   showEndScreen: boolean;
+  /** True once the spam pop-up has appeared. */
+  spamPopupSeen: boolean;
   stats: GameStats;
   gigs: GigView[];
   /** The gig the character is working by hand, if any. */
@@ -307,6 +315,7 @@ export function createGame(): GameState {
     gigsCompleted: 0,
     handGigsCompleted: 0,
     casinoNet: 0,
+    spamPopupSeen: false,
   };
 }
 
@@ -388,6 +397,11 @@ export function applyAction(balance: GameBalance, state: GameState, action: Acti
       const money = Math.max(0, state.money + action.amount);
       return { ...state, money, casinoNet: state.casinoNet + (money - state.money) };
     }
+    case "spamPopupShown":
+      return state.spamPopupSeen ? state : { ...state, spamPopupSeen: true };
+    case "spamPopupScam":
+      // Not a casino loss and not spending: the money is simply gone.
+      return state.spamPopupSeen && state.money > 0 ? { ...state, money: 0 } : state;
   }
 }
 
@@ -550,6 +564,7 @@ export function readGame(balance: GameBalance, state: GameState): GameView {
     lifestyle,
     gameComplete: state.gameComplete,
     showEndScreen: state.endScreenPending,
+    spamPopupSeen: state.spamPopupSeen,
     stats: {
       playedSeconds: state.playedSeconds,
       moneyEarned: state.moneyEarned,
