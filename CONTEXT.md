@@ -27,12 +27,8 @@ The fourth stage, after the IPO. The view is a world map; he expands the company
 _Avoid_: IPO stage, global stage, map stage
 
 **Stage goal**:
-The last and most expensive purchase of a stage's lifestyle ladder; buying it moves the player to the next stage.
+The last and most expensive purchase of a stage's lifestyle ladder; buying it moves the player to the next stage, where they start again from no money.
 _Avoid_: Threshold, exit, boss purchase
-
-**Passive income**:
-Money per second that a finished stage keeps paying in every later stage, fixed at what its automation earned when the player left it.
-_Avoid_: Legacy income, carry-over
 
 ### Earning
 
@@ -79,6 +75,10 @@ _Avoid_: Cosmetic, decoration, furniture
 **Claude**:
 The AI assistant the character uses to do gigs; on the Screen stage it is the app window where a gig is worked.
 _Avoid_: The AI, the chatbot, assistant
+
+**Spam pop-up**:
+A scam window that appears once on the Screen stage's desktop; a player who clicks all the way through it loses all the money they hold.
+_Avoid_: Ad, virus, phishing window
 
 **Casino**:
 An app on the Screen stage's desktop where the player bets money on blackjack and roulette.
