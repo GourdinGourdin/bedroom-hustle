@@ -233,7 +233,7 @@ function drawRug(bmp: Bitmap): void {
       if (edge < 1) return "blue0";
       if (edge < 1.5) return "blue3";
       const diamond = (Math.abs(a - 9.5) + Math.abs(b - 7.5)) % 4;
-      if (diamond < 0.5) return "blue2";
+      if (diamond < 1) return "blue2";
       if (Math.abs(a - 9.5) + Math.abs(b - 7.5) < 1.5) return "gold3";
       return "blue1";
     },
@@ -465,18 +465,18 @@ function drawChairAndCharacter(bmp: Bitmap, data: RoomSceneData, gaming: boolean
     // Armrests, then a tall racing backrest with a headrest pillow.
     box(bmp, { u: 17, v: 11, z: 7, w: 1, d: 3, h: 4 }, material("ink2", "ink1", "ink1"));
     box(bmp, { u: 24, v: 11, z: 7, w: 1, d: 3, h: 4 }, material("ink2", "ink1", "ink1"));
-    box(bmp, { u: 18, v: 14, z: 6, w: 6, d: 1, h: 16 }, {
+    box(bmp, { u: 18, v: 14, z: 6, w: 6, d: 1, h: 11 }, {
       ...material("ink2", "red1", "ink1", { rim: "red2" }),
       leftFill: (a, z) => {
         if (a < 1 || a >= 5) return "ink1";
-        if (z >= 11 && z < 13) return "red3";
-        if (a >= 2.5 && a < 3.5 && z < 9) return "ink1";
+        if (z >= 8 && z < 10) return "red3";
+        if (a >= 2.5 && a < 3.5 && z < 6) return "ink1";
         return "red2";
       },
     });
   } else {
     box(bmp, { u: 20, v: 14, z: 6, w: 1, d: 1, h: 4 }, METAL);
-    box(bmp, { u: 18, v: 14, z: 9, w: 6, d: 1, h: 7 }, {
+    box(bmp, { u: 18, v: 14, z: 9, w: 6, d: 1, h: 5 }, {
       ...material("ink5", "ink4", "ink3", { rim: "ink6" }),
       leftFill: (a) => (Math.floor(a * 2) % 3 === 0 ? "ink3" : undefined),
     });
@@ -545,10 +545,10 @@ function drawGpu(bmp: Bitmap, step: number): void {
         const dy = y - 3;
         const d = dx * dx + dy * dy;
         if (d <= 9) {
-          if (d <= 1) return "ink5";
-          if (d >= 8) return "ink1";
+          if (d <= 1) return "paper0";
+          if (d >= 8) return "ink6";
           const angle = Math.atan2(dy, dx) + step * 0.9;
-          return Math.floor((angle / Math.PI) * 3 + 12) % 2 === 0 ? "ink5" : "ink3";
+          return Math.floor((angle / Math.PI) * 3 + 12) % 2 === 0 ? "ink6" : "ink1";
         }
       }
       return undefined;

@@ -31,6 +31,8 @@ export class Bitmap {
   }
 
   set(x: number, y: number, key: Ink): void {
+    x = Math.floor(x);
+    y = Math.floor(y);
     if (!key || x < 0 || y < 0 || x >= this.width || y >= this.height) return;
     this.data[y * this.width + x] = INDEX.get(key)!;
   }
