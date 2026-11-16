@@ -282,7 +282,7 @@ export function PromptDock({ gigs, automationOne }: { gigs: GigView[]; automatio
               title={on ? `${gig.name}: ${gig.agentCount} ${automationOne}${gig.agentCount > 1 ? "s" : ""}, ${formatIncome(gig.agentIncomePerSecond)}` : gig.name}
             >
               <PixelIcon sprite={icons[gig.id]!} scale={2} />
-              {on && <span className="screen-dock-count">x{gig.agentCount}</span>}
+              {on && <span className="screen-dock-count">×{gig.agentCount}</span>}
               {on && (
                 <span className="screen-dock-run">
                   <span style={{ transform: `scaleX(${gig.agentProgress})` }} />

@@ -14,7 +14,8 @@ export function WorldView({ view, act, reducedMotion }: StageViewProps) {
       <PixelScene
         width={SCENE_WIDTH}
         height={SCENE_HEIGHT}
-        background="var(--c-ink1)"
+        background="var(--c-blue1)"
+        wholeSteps={false}
         data={{
           markets: view.gigs.map((gig) => ({
             unlocked: gig.unlocked,

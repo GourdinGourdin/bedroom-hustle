@@ -254,16 +254,19 @@ export function setupWorld({ root }: SceneContext): SceneUpdate<WorldSceneData> 
     }
   }
 
-  // --- The sea: a wide fill so it also covers the letterbox, with a graticule. ---
+  // --- The sea: a wide fill so it also covers the box around the map, with a graticule. ---
+  // The view scales the map to fit its box exactly, so the sea runs on past
+  // the map's edges to fill whatever the box leaves over.
+  const M = W;
   const sea = new Graphics();
-  sea.rect(0, 0, W, SCENE_HEIGHT).fill(paletteColor("blue1"));
+  sea.rect(-M, -M, W + 2 * M, SCENE_HEIGHT + 2 * M).fill(paletteColor("blue1"));
   for (const lat of [60, 30, 0, -30]) {
     const y = at([0, lat]).y;
-    for (let x = 0; x < W; x += 2) sea.rect(x, y, 1, 1).fill(paletteColor(lat === 0 ? "blue2" : "blue0"));
+    for (let x = -M; x < W + M; x += 2) sea.rect(x, y, 1, 1).fill(paletteColor(lat === 0 ? "blue2" : "blue0"));
   }
-  for (let lon = -150; lon <= 180; lon += 30) {
-    const x = at([lon, 0]).x;
-    for (let y = 0; y < SCENE_HEIGHT; y += 2) sea.rect(x, y, 1, 1).fill(paletteColor("blue0"));
+  for (let lon = -150 - 360; lon <= 180 + 360; lon += 30) {
+    const x = Math.floor(atUnwrapped([lon, 0]).x);
+    for (let y = -M; y < SCENE_HEIGHT + M; y += 2) sea.rect(x, y, 1, 1).fill(paletteColor("blue0"));
   }
   root.addChild(sea);
 
@@ -285,17 +288,10 @@ export function setupWorld({ root }: SceneContext): SceneUpdate<WorldSceneData> 
     const top = 104 + Math.round(1.4 * Math.sin(x * 0.23) + 1.6 * Math.sin(x * 0.071 + 1));
     ice.rect(x, top - 1, 1, 1).fill(paletteColor("blue2"));
     ice.rect(x, top, 1, 1).fill(paletteColor("paper2"));
-    ice.rect(x, top + 1, 1, SCENE_HEIGHT - top - 1).fill(paletteColor("paper1"));
+    ice.rect(x, top + 1, 1, SCENE_HEIGHT - top - 1 + M).fill(paletteColor("paper1"));
     if (noise(x, 1) % 5 === 0) ice.rect(x, top + 2 + (noise(x, 2) % 4), 1, 1).fill(paletteColor("paper0"));
   }
   root.addChild(ice);
-  // A frame around the map, like a chart pinned to the boardroom wall.
-  const frameLine = new Graphics();
-  frameLine.rect(-2, -2, W + 4, 1).fill(paletteColor("ink0")).rect(-2, SCENE_HEIGHT + 1, W + 4, 1).fill(paletteColor("ink0"));
-  frameLine.rect(-2, -2, 1, SCENE_HEIGHT + 4).fill(paletteColor("ink0")).rect(W + 1, -2, 1, SCENE_HEIGHT + 4).fill(paletteColor("ink0"));
-  frameLine.rect(-1, -1, W + 2, 1).fill(paletteColor("gold1")).rect(-1, SCENE_HEIGHT, W + 2, 1).fill(paletteColor("gold1"));
-  frameLine.rect(-1, -1, 1, SCENE_HEIGHT + 2).fill(paletteColor("gold1")).rect(W, -1, 1, SCENE_HEIGHT + 2).fill(paletteColor("gold1"));
-  root.addChild(frameLine);
   for (const [x, y] of [[121, 101], [125, 102], [36, 101]] as const) root.addChild(makeSprite(S.PENGUIN, x, y));
 
   // --- The land, painted into a canvas texture whenever it changes. ---

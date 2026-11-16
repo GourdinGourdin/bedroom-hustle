@@ -359,19 +359,41 @@ button {
   }
 }
 
+/*
+ * Phones: two rows. The stage, money and menu share the first; the stage goal
+ * gets the whole second row, so neither is squeezed.
+ */
 @media (max-width: 520px) {
-  .hud-stage {
-    display: none;
+  .shell {
+    grid-template-rows: auto minmax(160px, 34dvh) minmax(0, 1fr);
   }
 
-  .hud-goal-stage {
-    display: inline;
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: var(--s1);
   }
 
-  .hud-goal-label {
-    display: none;
+  .hud-stage-text {
+    gap: 0;
   }
 
+  .hud-money {
+    flex: 1 1 0;
+  }
+
+  .hud-goal {
+    order: 3;
+    flex: 1 1 100%;
+  }
+
+  .hud-goal-price {
+    line-height: 1;
+  }
+
+  /* With a row of its own, the goal has room for its name again. */
+  .hud-goal-name {
+    display: block;
+  }
 }
 
 /* --- Side panel ------------------------------------------------------------ */
@@ -683,6 +705,13 @@ button {
 .level-badge {
   background: var(--c-violet2);
   color: var(--text);
+}
+
+/* The gigs a skill raises, as their icons; their names are in the tooltip. */
+.skill-gigs {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
 }
 
 @media (max-width: 860px) {

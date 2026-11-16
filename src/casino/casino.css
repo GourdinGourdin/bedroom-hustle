@@ -1058,3 +1058,44 @@
     animation: none !important;
   }
 }
+
+/*
+ * Short screens (a 1280x800 laptop gives the desktop about 640px): a tighter
+ * table so the bet controls fit without scrolling. Taller tables still scroll
+ * inside the window.
+ */
+@media (max-height: 880px) {
+  .casino {
+    gap: 6px;
+  }
+
+  .casino-tagline,
+  .casino-fine {
+    display: none;
+  }
+
+  .casino-marquee {
+    padding: 6px 9px;
+  }
+
+  .casino-felt {
+    --rail: 12px;
+    gap: 6px;
+    padding: calc(var(--rail) + 4px);
+  }
+
+  .casino-middle {
+    min-height: 32px;
+  }
+
+}
+
+/* When the table still scrolls on a laptop, the bet controls stay at the window's foot. */
+@media (max-height: 880px) and (min-width: 861px) {
+  .casino-rail {
+    position: sticky;
+    bottom: calc(var(--s3) * -1);
+    z-index: 3;
+    box-shadow: 0 var(--s3) 0 0 var(--c-ink1);
+  }
+}
