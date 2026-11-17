@@ -1,0 +1,160 @@
+/* The World stage: market chips on the globe and the news banner over it. */
+
+.world-chip {
+  font-size: 12px;
+  padding: 2px 9px 3px;
+  transition: opacity 120ms linear;
+}
+
+.world-chip.is-boost {
+  color: #2b1d02;
+  background: var(--c-gold3);
+}
+
+.world-chip.is-freeze {
+  color: #04213a;
+  background: #9fe0ff;
+}
+
+.world-news {
+  position: absolute;
+  top: var(--s3);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 2 * var(--s3)));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.world-news > * {
+  pointer-events: auto;
+}
+
+.world-ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 5px 12px 6px;
+  border-radius: 999px;
+  font-size: var(--text-sm, 13px);
+  font-weight: 700;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(6px);
+}
+
+.world-ticker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.world-banner {
+  width: 100%;
+  padding: var(--s3) var(--s4) var(--s3);
+  border-radius: var(--r-lg, 14px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+  border-left: 4px solid var(--c-gold3);
+}
+
+.world-banner.is-freeze {
+  border-left-color: #8fdcff;
+}
+
+.world-banner-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.world-banner-tag {
+  padding: 1px 7px 2px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: var(--danger);
+}
+
+.world-banner-market {
+  color: var(--c-gold3);
+}
+
+.world-banner.is-freeze .world-banner-market {
+  color: #8fdcff;
+}
+
+.world-banner-time {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.world-banner-text {
+  margin: 6px 0 2px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.world-banner-effect {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--income);
+}
+
+.world-banner.is-freeze .world-banner-effect {
+  color: #8fdcff;
+}
+
+.world-banner-bar {
+  height: 4px;
+  margin-top: var(--s2);
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.world-banner-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-gold3);
+  transition: width 250ms linear;
+}
+
+.world-banner.is-freeze .world-banner-bar > span {
+  background: #8fdcff;
+}
+
+.world-banner-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.world-banner-need {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+@media (max-width: 520px) {
+  .world-banner {
+    padding: var(--s2) var(--s3);
+  }
+  .world-banner-text {
+    font-size: 14px;
+  }
+}
