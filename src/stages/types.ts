@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { PaletteKey, PixelSprite } from "../art";
-import type { Action, GameView, StageBalance } from "../rules/rules";
+import type { Action, GameView, SignatureView, StageBalance } from "../rules/rules";
 
 /**
  * What the shell gives a stage's view. The view draws the stage from `view`
@@ -17,8 +17,23 @@ export interface StageViewProps {
    * - `view.equipment` / `view.lifestyle`: each item with `owned`
    * - `view.skills`: each skill with `level`
    * - `view.money`, `view.stage.labels`, `view.stats`
+   * - `view.signature`: the stage's signature mechanic (see `signature`)
    */
   view: GameView;
+  /**
+   * The stage's signature mechanic as the player sees it, the same as
+   * `view.signature`: null for a stage with none, otherwise narrowed by
+   * `kind` ("casino", "thread", "review", "funding", "headline",
+   * "anomaly"). Each kind carries its countdowns and amounts, and `trigger`:
+   * the action that triggers it now, or null when it cannot be triggered.
+   */
+  signature: SignatureView | null;
+  /**
+   * Triggers the stage's signature mechanic: posts the thread, acknowledges
+   * the pending review, accepts the offer, lobbies away the freeze or claims
+   * the anomaly. Does nothing when `signature.trigger` is null.
+   */
+  triggerSignature: () => void;
   /**
    * Sends a player action to the rules: `{ type: "tap" }` speeds up the gig
    * worked by hand, `{ type: "startGig", gigId }` picks one. The Screen
@@ -40,6 +55,11 @@ export type StageIcons = Readonly<Record<string, PixelSprite>>;
 export interface StageDefinition {
   /** Same as `balance.id`. */
   id: string;
+  /**
+   * The stage's numbers and names. A stage declares its signature mechanic
+   * here, as `balance.signature`, with every interval, duration, multiplier
+   * and price of it; the rules make it act in this stage only.
+   */
   balance: StageBalance;
   /** The stage's view: fills the area beside (or above) the side panel. */
   View: ComponentType<StageViewProps>;

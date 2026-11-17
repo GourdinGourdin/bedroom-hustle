@@ -20,6 +20,9 @@ export function App() {
   const { gains, recordPointer } = useGainFloats(view);
   const StageView = stage.View;
   const runAgain = () => act({ type: "runAgain", seed: newSeed() });
+  const triggerSignature = () => {
+    if (view.signature?.trigger) act(view.signature.trigger);
+  };
 
   return (
     <div
@@ -30,7 +33,14 @@ export function App() {
     >
       <TopBar view={view} stage={stage} onReset={reset} onRunAgain={runAgain} />
       <main className="stage-area" aria-label={`${view.stage.name} stage`}>
-        <StageView key={stage.id} view={view} act={act} reducedMotion={reducedMotion} />
+        <StageView
+          key={stage.id}
+          view={view}
+          act={act}
+          reducedMotion={reducedMotion}
+          signature={view.signature}
+          triggerSignature={triggerSignature}
+        />
       </main>
       <SidePanel key={stage.id} view={view} stage={stage} act={act} />
 

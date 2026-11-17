@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as sharedIcons from "../art/icons";
 import type { PixelSprite } from "../art/sprite";
+import type { ReviewBalance } from "../rules/rules";
 import { gameBalance } from "./gameBalance";
 import { allStages } from "./registry";
 import { emblem as officeEmblem, icons as officeIcons } from "./office/icons";
@@ -25,6 +26,42 @@ describe("the game balance", () => {
   it("calls the Rat Race's automation GPUs and the Universe's Fleets", () => {
     const automation = Object.fromEntries(gameBalance.stages.map((stage) => [stage.id, stage.labels.automation]));
     expect(automation).toMatchObject({ ratrace: "GPUs", universe: "Fleets" });
+  });
+
+  it("gives each stage its own signature mechanic", () => {
+    const kinds = gameBalance.stages.map((stage) => stage.signature?.kind);
+    expect(kinds).toEqual(["casino", "thread", "review", "funding", "headline", "anomaly"]);
+  });
+
+  it("times each signature mechanic as the spec says where it names numbers", () => {
+    const mechanics = gameBalance.stages.map((stage) => stage.signature);
+    const thread = mechanics.find((m) => m?.kind === "thread");
+    expect(thread).toMatchObject({ durationSeconds: 30, incomeMultiplier: 2 });
+    const review = mechanics.find((m): m is ReviewBalance => m?.kind === "review");
+    expect(review?.intervalSeconds).toBe(180);
+    expect(review?.grades.map((grade) => [grade.name, grade.bonusSeconds])).toEqual([
+      ["Needs improvement", 30],
+      ["Meets expectations", 60],
+      ["Exceeds expectations", 120],
+    ]);
+    const thresholds = review?.grades.map((grade) => grade.handGigs) ?? [];
+    expect(thresholds[0]).toBe(0);
+    expect([...thresholds].sort((a, b) => a - b)).toEqual(thresholds);
+    expect(new Set(thresholds).size).toBe(thresholds.length);
+  });
+
+  it("gives every signature mechanic positive times and amounts, and chances between 0 and 1", () => {
+    for (const stage of gameBalance.stages) {
+      for (const [key, value] of Object.entries(stage.signature ?? {})) {
+        if (typeof value !== "number") continue;
+        if (key === "freezeChance") {
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThanOrEqual(1);
+        } else {
+          expect(value, `${stage.id} ${key}`).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 
   it("caps offline earnings at two hours", () => {
