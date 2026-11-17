@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PixelIcon } from "../art";
 import { Button, formatMoney } from "../ui/kit";
 import { liveStake } from "./bet";
-import { ChipStack, quip, ResultBanner, StakeNote } from "./parts";
+import { Chip, ChipStack, quip, ResultBanner, StakeNote } from "./parts";
 import type { Mood } from "./parts";
 import { betOdds, betWins, pocketColor, spinPayout } from "./roulette";
 import type { RouletteBet } from "./roulette";
-import { CHIPS } from "./sprites";
 import { pocketAngle, Wheel } from "./Wheel";
 import type { WheelPose, WheelSpin } from "./Wheel";
 
@@ -49,12 +47,12 @@ export interface RouletteTableProps {
   onBusyChange: (busy: boolean) => void;
   reducedMotion: boolean;
   betBar: React.ReactNode;
-  /** Screen pixels per art pixel for the wheel. */
-  wheelScale: number;
+  /** The wheel's width on screen, in CSS pixels. */
+  wheelSize: number;
 }
 
 /** The roulette table: the wheel, the betting board, the result. */
-export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotion, betBar, wheelScale }: RouletteTableProps) {
+export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotion, betBar, wheelSize }: RouletteTableProps) {
   const [choice, setChoice] = useState<RouletteBet>({ kind: "red" });
   const [spin, setSpin] = useState<Spin | null>(null);
   const [pose, setPose] = useState<WheelPose>(START_POSE);
@@ -125,7 +123,7 @@ export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotio
   const winning = last?.number ?? null;
 
   const chipOn = (bet: RouletteBet) =>
-    sameBet(shownBet, bet) ? <PixelIcon sprite={CHIPS.gold} scale={2} className="casino-cell-chip" /> : null;
+    sameBet(shownBet, bet) ? <Chip color="gold" className="casino-cell-chip" /> : null;
 
   const cell = (n: number) => (
     <button
@@ -155,7 +153,7 @@ export function RouletteTable({ money, bet, onResult, onBusyChange, reducedMotio
               spin={spin}
               onLanded={onLanded}
               reducedMotion={reducedMotion}
-              scale={wheelScale}
+              size={wheelSize}
             />
             <span className="casino-wheel-pointer" aria-hidden="true" />
           </div>

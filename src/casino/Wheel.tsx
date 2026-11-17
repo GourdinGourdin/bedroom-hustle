@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
-import { PALETTE } from "../art";
-import type { PaletteKey } from "../art";
 import { pocketColor, WHEEL_ORDER } from "./roulette";
 
-/** The wheel's size in art pixels; shown scaled up by a whole number. */
+/** The wheel's size in wheel units (poses are measured in these); drawn at any size on screen. */
 export const WHEEL_SIZE = 96;
 const C = WHEEL_SIZE / 2;
 const TAU = Math.PI * 2;
@@ -12,56 +10,7 @@ const POCKET = TAU / WHEEL_ORDER.length;
 /** How long a spin takes, in milliseconds. */
 export const SPIN_MS = 3600;
 
-function rgb(key: PaletteKey): [number, number, number] {
-  const hex = PALETTE[key];
-  return [Number.parseInt(hex.slice(1, 3), 16), Number.parseInt(hex.slice(3, 5), 16), Number.parseInt(hex.slice(5, 7), 16)];
-}
-
-const COLORS = {
-  ink0: rgb("ink0"),
-  ink1: rgb("ink1"),
-  ink3: rgb("ink3"),
-  ink4: rgb("ink4"),
-  ink5: rgb("ink5"),
-  red1: rgb("red1"),
-  red2: rgb("red2"),
-  red3: rgb("red3"),
-  green1: rgb("green1"),
-  green2: rgb("green2"),
-  green3: rgb("green3"),
-  gold1: rgb("gold1"),
-  gold2: rgb("gold2"),
-  gold3: rgb("gold3"),
-  gold4: rgb("gold4"),
-  wood0: rgb("wood0"),
-  wood1: rgb("wood1"),
-  wood2: rgb("wood2"),
-  wood3: rgb("wood3"),
-  paper2: rgb("paper2"),
-  paper0: rgb("paper0"),
-};
-type ColorName = keyof typeof COLORS;
-
-/** Per pixel: distance from the centre and angle (clockwise from the top). */
-const GEOMETRY = (() => {
-  const radius = new Float32Array(WHEEL_SIZE * WHEEL_SIZE);
-  const angle = new Float32Array(WHEEL_SIZE * WHEEL_SIZE);
-  for (let y = 0; y < WHEEL_SIZE; y++) {
-    for (let x = 0; x < WHEEL_SIZE; x++) {
-      const dx = x + 0.5 - C;
-      const dy = y + 0.5 - C;
-      radius[y * WHEEL_SIZE + x] = Math.hypot(dx, dy);
-      angle[y * WHEEL_SIZE + x] = (Math.atan2(dx, -dy) + TAU) % TAU;
-    }
-  }
-  return { radius, angle };
-})();
-
-const POCKET_COLORS: Record<string, [ColorName, ColorName, ColorName]> = {
-  red: ["red1", "red2", "red3"],
-  black: ["ink1", "ink3", "ink5"],
-  green: ["green1", "green2", "green3"],
-};
+const POCKET_FILL: Record<string, string> = { red: "#d63a4f", black: "#1b1e27", green: "#1f9e6a" };
 
 /** Where the wheel and ball are. Angles in radians, clockwise from the top. */
 export interface WheelPose {
@@ -80,82 +29,124 @@ export function pocketAngle(number: number): number {
   return (WHEEL_ORDER.indexOf(number) + 0.5) * POCKET;
 }
 
-/** Light comes from the top left: a pixel facing it is a shade lighter. */
-function lit(angle: number): number {
-  return Math.cos(angle + Math.PI / 4);
+/** Canvas angle for an angle measured clockwise from the top. */
+function ca(a: number): number {
+  return a - Math.PI / 2;
 }
 
-function draw(image: ImageData, pose: WheelPose): void {
-  const data = image.data;
-  const { radius, angle } = GEOMETRY;
-  for (let i = 0; i < radius.length; i++) {
-    const r = radius[i]!;
-    const a = angle[i]!;
-    let color: ColorName | null = null;
-    if (r > 47.5) color = null;
-    else if (r > 46.3) color = "ink0";
-    else if (r > 43) {
-      // The wooden bowl rim, lit from the top left.
-      const l = lit(a);
-      color = r > 45.2 ? (l > 0.3 ? "wood3" : l < -0.5 ? "wood1" : "wood2") : l > 0.6 ? "wood2" : "wood1";
-    } else if (r > 42) color = "wood0";
-    else if (r > 37.4) {
-      // The ball track: dark polished wood with a sheen.
-      const l = lit(a);
-      color = r > 41 ? "wood0" : l > 0.75 ? "wood1" : "ink1";
-      if (r < 38.4) color = "gold1";
-    } else if (r > 27) {
-      // The pockets, turning with the wheel.
-      const local = (a - pose.wheel + TAU * 8) % TAU;
-      const index = Math.floor(local / POCKET);
-      const within = local / POCKET - index;
-      const number = WHEEL_ORDER[index]!;
-      const ramp = POCKET_COLORS[pocketColor(number)]!;
-      if (within < 0.12 && r > 29) color = "gold2";
-      else if (r > 35.6) color = index === pose.lit && pose.blink ? "gold4" : ramp[2];
-      else if (r < 28.4) color = "ink0";
-      else color = index === pose.lit && pose.blink ? "gold3" : ramp[1];
-      if (r > 29 && r < 33 && within > 0.4 && within < 0.6 && index !== pose.lit) color = ramp[0];
-    } else if (r > 25.6) color = "gold2";
-    else if (r > 7) {
-      // The cone, with four turning spokes.
-      const local = (a - pose.wheel + TAU * 8) % (TAU / 4);
-      const l = lit(a);
-      if (local < 0.07 || local > TAU / 4 - 0.07) color = r > 9 ? "gold3" : "gold2";
-      else color = r > 22 ? (l > 0.2 ? "wood3" : "wood2") : l > 0.4 ? "wood2" : l < -0.4 ? "wood0" : "wood1";
-    } else if (r > 5.6) color = "gold1";
-    else color = r < 2.6 ? "gold4" : "gold3";
+function ring(ctx: CanvasRenderingContext2D, r0: number, r1: number, fill: string | CanvasGradient) {
+  ctx.beginPath();
+  ctx.arc(C, C, r1, 0, TAU);
+  ctx.arc(C, C, r0, 0, TAU, true);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
 
-    const o = i * 4;
-    if (color === null) {
-      data[o + 3] = 0;
-    } else {
-      const [cr, cg, cb] = COLORS[color];
-      data[o] = cr;
-      data[o + 1] = cg;
-      data[o + 2] = cb;
-      data[o + 3] = 255;
-    }
+/** Draws the wheel in wheel units; the context is already scaled to the canvas. */
+function draw(ctx: CanvasRenderingContext2D, pose: WheelPose): void {
+  ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE);
+
+  // The wooden bowl, lit from the top left.
+  const wood = ctx.createLinearGradient(8, 6, 88, 90);
+  wood.addColorStop(0, "#c98d55");
+  wood.addColorStop(0.5, "#8a5530");
+  wood.addColorStop(1, "#4e2c16");
+  ring(ctx, 42, 47.6, wood);
+  ring(ctx, 47.2, 47.6, "rgba(0,0,0,0.35)");
+  // The ball track: dark polished wood with a sheen.
+  const track = ctx.createRadialGradient(C - 10, C - 12, 20, C, C, 42);
+  track.addColorStop(0, "#5b3a26");
+  track.addColorStop(1, "#24160e");
+  ring(ctx, 37.4, 42, track);
+  ctx.beginPath();
+  ctx.arc(C, C, 40, ca(-1.3), ca(-0.1));
+  ctx.strokeStyle = "rgba(255,230,200,0.18)";
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ring(ctx, 37.4, 38.2, "#d6a23c");
+
+  // The pockets, turning with the wheel.
+  WHEEL_ORDER.forEach((number, i) => {
+    const a0 = pose.wheel + i * POCKET;
+    const a1 = a0 + POCKET;
+    const lit = i === pose.lit && pose.blink;
+    ctx.beginPath();
+    ctx.arc(C, C, 37.4, ca(a0), ca(a1));
+    ctx.arc(C, C, 27, ca(a1), ca(a0), true);
+    ctx.closePath();
+    ctx.fillStyle = lit ? "#ffd36b" : POCKET_FILL[pocketColor(number)]!;
+    ctx.fill();
+    // The number, upright towards the rim.
+    const mid = a0 + POCKET / 2;
+    ctx.save();
+    ctx.translate(C + Math.sin(mid) * 34.6, C - Math.cos(mid) * 34.6);
+    ctx.rotate(mid);
+    ctx.fillStyle = lit ? "#3a2508" : "#ffffff";
+    ctx.font = "800 3.6px Nunito Variable, Nunito, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(number), 0, 0.2);
+    ctx.restore();
+  });
+  // Pocket floors sit lower: a shade on the inner band.
+  ring(ctx, 27, 32, "rgba(0,0,0,0.28)");
+  // Gold frets between the pockets.
+  ctx.strokeStyle = "#e8b64a";
+  ctx.lineWidth = 0.45;
+  ctx.beginPath();
+  for (let i = 0; i < WHEEL_ORDER.length; i++) {
+    const a = pose.wheel + i * POCKET;
+    ctx.moveTo(C + Math.sin(a) * 27, C - Math.cos(a) * 27);
+    ctx.lineTo(C + Math.sin(a) * 37.4, C - Math.cos(a) * 37.4);
   }
+  ctx.stroke();
+  ring(ctx, 25.4, 27.2, "#e8b64a");
 
-  // The ball: a 3x3 pearl with a shine and a shadow.
-  const bx = Math.round(C + Math.sin(pose.ball) * pose.ballRadius);
-  const by = Math.round(C - Math.cos(pose.ball) * pose.ballRadius);
-  const put = (x: number, y: number, name: ColorName) => {
-    if (x < 0 || y < 0 || x >= WHEEL_SIZE || y >= WHEEL_SIZE) return;
-    const o = (y * WHEEL_SIZE + x) * 4;
-    const [cr, cg, cb] = COLORS[name];
-    data[o] = cr;
-    data[o + 1] = cg;
-    data[o + 2] = cb;
-    data[o + 3] = 255;
-  };
-  put(bx + 1, by + 2, "ink0");
-  put(bx + 2, by + 1, "ink0");
-  put(bx + 2, by + 2, "ink0");
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx * dy === 0 || dx + dy === 0) put(bx + dx, by + dy, "paper2");
-  put(bx + 1, by + 1, "paper0");
-  put(bx - 1, by - 1, "paper2");
+  // The cone, with four turning spokes and a gold hub.
+  const cone = ctx.createRadialGradient(C - 6, C - 7, 2, C, C, 25.4);
+  cone.addColorStop(0, "#d79a5e");
+  cone.addColorStop(1, "#6d3f1e");
+  ring(ctx, 0, 25.4, cone);
+  ctx.lineCap = "round";
+  for (let k = 0; k < 4; k++) {
+    const a = pose.wheel + (k * TAU) / 4 + POCKET / 2;
+    const x = Math.sin(a);
+    const y = -Math.cos(a);
+    ctx.strokeStyle = "#b8862c";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(C + x * 5, C + y * 5);
+    ctx.lineTo(C + x * 19, C + y * 19);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd979";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(C + x * 19.5, C + y * 19.5, 1.7, 0, TAU);
+    ctx.fillStyle = "#f1c25a";
+    ctx.fill();
+  }
+  const hub = ctx.createRadialGradient(C - 1.6, C - 1.8, 0.5, C, C, 6);
+  hub.addColorStop(0, "#fff3c4");
+  hub.addColorStop(0.5, "#f0b93f");
+  hub.addColorStop(1, "#9a6a1a");
+  ring(ctx, 0, 6, hub);
+
+  // The ball: a pearl with a soft shadow.
+  const bx = C + Math.sin(pose.ball) * pose.ballRadius;
+  const by = C - Math.cos(pose.ball) * pose.ballRadius;
+  ctx.beginPath();
+  ctx.arc(bx + 0.5, by + 0.7, 1.9, 0, TAU);
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fill();
+  const pearl = ctx.createRadialGradient(bx - 0.6, by - 0.7, 0.2, bx, by, 1.9);
+  pearl.addColorStop(0, "#ffffff");
+  pearl.addColorStop(1, "#c9ced8");
+  ctx.beginPath();
+  ctx.arc(bx, by, 1.8, 0, TAU);
+  ctx.fillStyle = pearl;
+  ctx.fill();
 }
 
 export interface WheelProps {
@@ -166,8 +157,8 @@ export interface WheelProps {
   /** Called with the final pose when the ball has landed. */
   onLanded: (pose: WheelPose) => void;
   reducedMotion: boolean;
-  /** Screen pixels per art pixel. */
-  scale: number;
+  /** Width and height on screen, in CSS pixels. */
+  size: number;
 }
 
 function easeOut(t: number): number {
@@ -212,31 +203,43 @@ export function spinFrame(from: WheelPose, spin: WheelSpin, now: number): { pose
   return t < 1 ? { pose: spinPose(from, spin.number, t), landed: false } : { pose: landedPose(from, spin.number), landed: true };
 }
 
-/** The roulette wheel, drawn pixel by pixel at low resolution and scaled up crisp. */
-export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps) {
+/** A 2D context scaled so the wheel's units fill the canvas at the screen's pixel density. */
+function prepare(canvas: HTMLCanvasElement | null, size: number): CanvasRenderingContext2D | null {
+  const context = canvas?.getContext("2d");
+  if (!canvas || !context) return null;
+  const px = Math.round(size * Math.min(window.devicePixelRatio || 1, 2));
+  if (canvas.width !== px) {
+    canvas.width = px;
+    canvas.height = px;
+  }
+  context.setTransform(px / WHEEL_SIZE, 0, 0, px / WHEEL_SIZE, 0, 0);
+  return context;
+}
+
+/** The roulette wheel, drawn smooth at the screen's resolution. */
+export function Wheel({ rest, spin, onLanded, reducedMotion, size }: WheelProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const restRef = useRef(rest);
   restRef.current = rest;
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
   const landedRef = useRef(onLanded);
   landedRef.current = onLanded;
 
   // Draw the resting pose (and blink the lit pocket after a result).
   useEffect(() => {
     if (spin) return;
-    const context = canvasRef.current?.getContext("2d");
+    const context = prepare(canvasRef.current, size);
     if (!context) return;
-    const image = context.createImageData(WHEEL_SIZE, WHEEL_SIZE);
-    draw(image, rest);
-    context.putImageData(image, 0, 0);
+    draw(context, rest);
     if (rest.lit < 0 || reducedMotion) return;
     let on = true;
     const timer = setInterval(() => {
       on = !on;
-      draw(image, { ...rest, blink: on });
-      context.putImageData(image, 0, 0);
+      draw(context, { ...rest, blink: on });
     }, 420);
     return () => clearInterval(timer);
-  }, [rest, spin, reducedMotion]);
+  }, [rest, spin, reducedMotion, size]);
 
   // Animate a spin. The game re-renders every frame, so this effect keys on
   // the spin's id only: restarting it each render would never let it land.
@@ -246,13 +249,12 @@ export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps
   useEffect(() => {
     const current = spinRef.current;
     if (!current) return;
-    const context = canvasRef.current?.getContext("2d");
+    const context = prepare(canvasRef.current, sizeRef.current);
     const from = restRef.current;
     if (!context || reducedMotion) {
       landedRef.current(landedPose(from, current.number));
       return;
     }
-    const image = context.createImageData(WHEEL_SIZE, WHEEL_SIZE);
     let frame = 0;
     let done = false;
     const land = () => {
@@ -263,8 +265,7 @@ export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps
     };
     const tick = (now: number) => {
       const { pose, landed } = spinFrame(from, current, now);
-      draw(image, pose);
-      context.putImageData(image, 0, 0);
+      draw(context, pose);
       if (landed) land();
       else frame = requestAnimationFrame(tick);
     };
@@ -282,9 +283,7 @@ export function Wheel({ rest, spin, onLanded, reducedMotion, scale }: WheelProps
     <canvas
       ref={canvasRef}
       className="casino-wheel"
-      width={WHEEL_SIZE}
-      height={WHEEL_SIZE}
-      style={{ width: WHEEL_SIZE * scale, height: WHEEL_SIZE * scale }}
+      style={{ width: size, height: size }}
       role="img"
       aria-label="Roulette wheel"
     />

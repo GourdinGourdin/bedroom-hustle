@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { PixelIcon } from "../art";
 import { Button, formatMoney } from "../ui/kit";
 import { liveStake } from "./bet";
 import { dealHand, handValue, hit, payout, shuffleDeck, stand } from "./blackjack";
 import type { BlackjackHand, Card, Outcome } from "./blackjack";
-import { ChipStack, PlayingCard, quip, ResultBanner, StakeNote } from "./parts";
+import { CardBack, ChipStack, PlayingCard, quip, ResultBanner, StakeNote } from "./parts";
 import type { Mood } from "./parts";
-import { CARD_BACK } from "./sprites";
 
 /** One hand at the table, with how far its cards have been shown. */
 interface Round {
@@ -146,9 +144,9 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
     <div className="casino-game">
       <div className="casino-felt casino-felt-bj" data-mood={result?.mood}>
         <div className="casino-shoe" aria-hidden="true">
-          <PixelIcon sprite={CARD_BACK} scale={2} />
-          <PixelIcon sprite={CARD_BACK} scale={2} />
-          <PixelIcon sprite={CARD_BACK} scale={2} />
+          <CardBack small />
+          <CardBack small />
+          <CardBack small />
         </div>
 
         <div className="casino-seat">

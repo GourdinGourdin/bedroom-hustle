@@ -1,7 +1,6 @@
-import { PixelIcon } from "../../art";
 import type { Action, GigView } from "../../rules/rules";
 import { ProgressBar, Window, formatPayout } from "../../ui/kit";
-import { claudeAppIcon } from "./icons";
+import { AppTile, Glyph } from "./glyphs";
 import { chatFrame, exchangeFor } from "./scripts";
 
 export interface ClaudeWindowProps {
@@ -49,9 +48,7 @@ export function ClaudeWindow({
   // While the next prompt is typed, the last delivered exchange stays on screen, dimmed.
   const previous = gig && frame?.phase === "typing" && handCompleted > 0 ? exchangeFor(gig.id, handCompleted - 1) : null;
   const caret = (
-    <span className="screen-caret" data-still={reducedMotion || undefined} aria-hidden="true">
-      _
-    </span>
+    <span className="screen-caret" data-still={reducedMotion || undefined} aria-hidden="true" />
   );
 
   return (
@@ -79,10 +76,10 @@ export function ClaudeWindow({
       <Window
         title={
           <>
+            <AppTile glyph="claude" tone="claude" size={20} />
             Claude{pro && <span className="screen-pro-badge">PRO</span>}
           </>
         }
-        icon={claudeAppIcon}
         active={active}
       >
         {minimised ? (
@@ -117,7 +114,7 @@ export function ClaudeWindow({
                 )}
                 {frame.phase !== "typing" && (
                   <div className="screen-msg screen-msg-ai">
-                    <PixelIcon sprite={claudeAppIcon} scale={2} className="screen-ai-avatar" />
+                    <AppTile glyph="claude" tone="claude" size={26} className="screen-ai-avatar" />
                     <div className="screen-ai-text">
                       {frame.phase === "thinking" ? (
                         <p className="screen-thinking" data-still={reducedMotion || undefined}>
@@ -147,7 +144,7 @@ export function ClaudeWindow({
                         <p>{previous.prompt}</p>
                       </div>
                       <div className="screen-msg screen-msg-ai" data-old>
-                        <PixelIcon sprite={claudeAppIcon} scale={2} className="screen-ai-avatar" />
+                        <AppTile glyph="claude" tone="claude" size={26} className="screen-ai-avatar" />
                         <div className="screen-ai-text">
                           {previous.answer.map((line, i) => (
                             <p key={i} className={line.startsWith("`") ? "screen-code" : undefined}>
@@ -173,7 +170,9 @@ export function ClaudeWindow({
                     <span className="screen-placeholder">Reply to Claude...</span>
                   )}
                 </span>
-                <span className="screen-send" aria-hidden="true" />
+                <span className="screen-send" aria-hidden="true">
+                  <Glyph name="send" size={16} />
+                </span>
               </div>
               <div className="screen-claude-foot">
                 <ProgressBar value={gig.progress} tone={pro ? "gold" : "green"} label={`${gig.name} progress`} />
@@ -185,7 +184,7 @@ export function ClaudeWindow({
             </>
           ) : (
             <div className="screen-welcome">
-              <PixelIcon sprite={claudeAppIcon} scale={4} />
+              <AppTile glyph="claude" tone="claude" size={56} className="screen-welcome-logo" />
               <p className="screen-welcome-title">What are we hustling on tonight?</p>
               <p className="screen-welcome-sub">Pick a {gigNoun} and Claude will help you do it.</p>
               <div className="screen-suggestions">

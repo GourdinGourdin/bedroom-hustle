@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { PixelIcon } from "../../art";
 import { Window, formatMoney } from "../../ui/kit";
-import { GIFT_ICON } from "./sprites";
+import { AppTile, Glyph } from "./glyphs";
 
 export interface SpamPopupProps {
   /** The money in hand: what the last step asks for. */
@@ -53,7 +52,7 @@ export function SpamPopup({ money, adblock, reducedMotion, onScam, onClose }: Sp
   if (step === 3) {
     return (
       <div className="screen-ad" data-still={reducedMotion || undefined} data-done>
-        <Window title="Payment received" icon={GIFT_ICON} active onClose={onClose}>
+        <Window title={<><Glyph name="gift" size={16} />Payment received</>} active onClose={onClose}>
           <div className="screen-ad-body">
             <p className="screen-ad-loss">-{formatMoney(taken)}</p>
             <p>Your free GPU ships in 6-8 business years. Thank you for your trust.</p>
@@ -69,10 +68,10 @@ export function SpamPopup({ money, adblock, reducedMotion, onScam, onClose }: Sp
   const current = steps[step]!;
   return (
     <div className="screen-ad" data-still={reducedMotion || undefined}>
-      <Window title={current.title} icon={GIFT_ICON} active onClose={onClose}>
+      <Window title={<><Glyph name="gift" size={16} />{current.title}</>} active onClose={onClose}>
         <div className="screen-ad-body">
           <span className="screen-ad-gift">
-            <PixelIcon sprite={GIFT_ICON} scale={2} />
+            <AppTile glyph="gift" tone="gold" size={44} />
           </span>
           <p>{current.text}</p>
           <span className="screen-ad-steps">Step {step + 1} of 3</span>

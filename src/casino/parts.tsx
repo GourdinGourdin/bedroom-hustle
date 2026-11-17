@@ -1,18 +1,50 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { PixelIcon } from "../art";
 import { Button, formatMoney, formatSignedMoney } from "../ui/kit";
 import type { Card } from "./blackjack";
 import { clampBet, maxBet, quickBet } from "./bet";
-import { CARD_BACK, CHIPS, cardName, cardSprite, chipStack } from "./sprites";
+import { SUIT_SYMBOLS, cardName, chipStack, isRed, rankLabel } from "./cards";
+import type { ChipColor } from "./cards";
+
+/** The back of a card: a soft pattern in a white border. */
+export function CardBack({ small }: { small?: boolean }) {
+  return <span className="casino-card-back" data-small={small || undefined} aria-hidden="true" />;
+}
 
 /** A playing card, face up or face down. Plays a deal or flip animation when it appears. */
 export function PlayingCard({ card, faceUp, motion }: { card: Card; faceUp: boolean; motion: "deal" | "flip" | "none" }) {
+  if (!faceUp) {
+    return (
+      <span className="casino-card" data-motion={motion} role="img" aria-label="Face-down card">
+        <CardBack />
+      </span>
+    );
+  }
+  const rank = rankLabel(card.rank);
+  const suit = SUIT_SYMBOLS[card.suit];
   return (
-    <span className="casino-card" data-motion={motion}>
-      <PixelIcon sprite={faceUp ? cardSprite(card) : CARD_BACK} scale={3} label={faceUp ? cardName(card) : "Face-down card"} />
+    <span className="casino-card" data-motion={motion} role="img" aria-label={cardName(card)}>
+      <span className="casino-card-face" data-red={isRed(card.suit) || undefined} data-court={card.rank >= 11 || undefined}>
+        <span className="casino-card-corner" aria-hidden="true">
+          <span>{rank}</span>
+          <span>{suit}</span>
+        </span>
+        <span className="casino-card-pip" aria-hidden="true">
+          {card.rank >= 11 ? <span className="casino-card-court">{rank}</span> : null}
+          <span>{suit}</span>
+        </span>
+        <span className="casino-card-corner casino-card-corner-end" aria-hidden="true">
+          <span>{rank}</span>
+          <span>{suit}</span>
+        </span>
+      </span>
     </span>
   );
+}
+
+/** One casino chip, seen from above. */
+export function Chip({ color, className }: { color: ChipColor; className?: string }) {
+  return <span className={className ? `casino-chip ${className}` : "casino-chip"} data-color={color} aria-hidden="true" />;
 }
 
 /** A pile of chips for a bet: more chips, and richer colours, for bigger bets. */
@@ -23,7 +55,7 @@ export function ChipStack({ amount, label }: { amount: number; label?: ReactNode
       <span className="casino-stack-chips" aria-hidden="true">
         {chips.length === 0 && <span className="casino-stack-empty" />}
         {chips.map((color, i) => (
-          <PixelIcon key={i} sprite={CHIPS[color]} scale={3} className="casino-stack-chip" />
+          <Chip key={i} color={color} className="casino-stack-chip" />
         ))}
       </span>
       {label !== undefined && <span className="casino-stack-label">{label}</span>}
