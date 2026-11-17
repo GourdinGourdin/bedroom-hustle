@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { CARDS_ICON } from "../../art";
 import { CasinoWindow } from "../../casino";
 import type { StageViewProps } from "../types";
 import { ClaudeWindow } from "./ClaudeWindow";
@@ -11,15 +10,13 @@ import {
   PromptDock,
   StickyNote,
   Taskbar,
-  Wallpaper,
   WebcamWidget,
 } from "./desktop";
 import type { Delivery } from "./desktop";
-import { claudeAppIcon, icons } from "./icons";
 import { CLIENT_REPLIES } from "./scripts";
 import { spamPopupDue } from "./spam";
 import { SpamPopup } from "./SpamPopup";
-import { CERT_ICON, DOC_ICON, FOLDER_ICON, TRASH_ICON } from "./sprites";
+import { Wallpaper } from "./wallpaper";
 import "./screen.css";
 
 /** Each course leaves a certificate on the desktop, under this file name. */
@@ -79,12 +76,13 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
 
   return (
     <div className="screen-view" data-pro={pro || undefined}>
-      <Wallpaper data={{ kind: has("wallpaper") ? "city" : "stock", reducedMotion }} />
+      <Wallpaper kind={has("wallpaper") ? "city" : "stock"} still={reducedMotion} />
 
       <div className="screen-desktop" onPointerDown={(event) => event.target === event.currentTarget && setSelected(null)}>
         <nav className="screen-icons" aria-label="Desktop">
           <DesktopIcon
-            sprite={claudeAppIcon}
+            glyph="claude"
+            tone="claude"
             label="Claude"
             open
             selected={selected === "claude"}
@@ -95,7 +93,8 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             }}
           />
           <DesktopIcon
-            sprite={CARDS_ICON}
+            glyph="cards"
+            tone="casino"
             label="Casino"
             open={casinoOpen}
             selected={selected === "casino"}
@@ -103,12 +102,13 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             onOpen={() => (casinoOpen && front === "casino" ? setCasinoOpen(false) : openCasino())}
           />
           {has("editor") && (
-            <DesktopIcon sprite={icons.editor!} label="Code" selected={selected === "code"} onSelect={() => setSelected("code")} className="screen-icon-extra" />
+            <DesktopIcon glyph="code" tone="code" label="Code" selected={selected === "code"} onSelect={() => setSelected("code")} className="screen-icon-extra" />
           )}
           {certificates.map((skill) => (
             <DesktopIcon
               key={skill.id}
-              sprite={CERT_ICON}
+              glyph="cert"
+              tone="cert"
               label={CERTIFICATE_NAMES[skill.id] ?? `${skill.id}.pdf`}
               badge={skill.level > 1 ? `×${skill.level}` : undefined}
               selected={selected === skill.id}
@@ -116,9 +116,9 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
               className="screen-icon-extra"
             />
           ))}
-          <DesktopIcon sprite={DOC_ICON} label="CV_v7.doc" selected={selected === "cv"} onSelect={() => setSelected("cv")} className="screen-icon-extra" />
-          <DesktopIcon sprite={FOLDER_ICON} label="Side projects" selected={selected === "folder"} onSelect={() => setSelected("folder")} className="screen-icon-extra" />
-          <DesktopIcon sprite={TRASH_ICON} label="Trash" selected={selected === "trash"} onSelect={() => setSelected("trash")} className="screen-icon-extra screen-icon-trash" />
+          <DesktopIcon glyph="doc" tone="doc" label="CV_v7.doc" selected={selected === "cv"} onSelect={() => setSelected("cv")} className="screen-icon-extra" />
+          <DesktopIcon glyph="folder" tone="folder" label="Side projects" selected={selected === "folder"} onSelect={() => setSelected("folder")} className="screen-icon-extra" />
+          <DesktopIcon glyph="trash" tone="trash" label="Trash" selected={selected === "trash"} onSelect={() => setSelected("trash")} className="screen-icon-extra screen-icon-trash" />
         </nav>
 
         <aside className="screen-widgets">

@@ -62,6 +62,21 @@ export interface SceneHostOptions {
   occlusion?: boolean;
 }
 
+/**
+ * A close camera shot the base framing can blend into, for arrival moves
+ * (the Room's pull-out from the computer screen). Angles in degrees.
+ */
+export interface CameraShot {
+  /** The point the shot centres on, in room units. */
+  focus: V3;
+  azimuth: number;
+  elevation: number;
+  /** Magnification over the base framing. */
+  zoom: number;
+  /** When set, anything nearer the camera than this many room units in front of the focus is cut away at full mix. */
+  clip?: number;
+}
+
 export interface FrameInfo {
   /** Seconds since the scene started (stops while the tab is hidden). */
   t: number;
@@ -117,6 +132,8 @@ export class SceneHost {
   private half = { w: 1, h: 1 };
   private size = { w: 1, h: 1 };
   private samples: number[] = [];
+  private shot: CameraShot | null = null;
+  private shotMix = 0;
   private unsubscribe: () => void;
   private disposed = false;
 
@@ -173,6 +190,16 @@ export class SceneHost {
 
   setReducedMotion(on: boolean) {
     this.reducedMotion = on;
+  }
+
+  /**
+   * Blends the camera from its base framing (mix 0) towards a close shot
+   * (mix 1). A scene animates `mix` from its frame update; null restores
+   * the base framing.
+   */
+  setShot(shot: CameraShot | null, mix = 1) {
+    this.shot = shot;
+    this.shotMix = shot ? Math.min(1, Math.max(0, mix)) : 0;
   }
 
   /** Changes what the camera keeps in view (for a scene that grows). */
@@ -334,21 +361,35 @@ export class SceneHost {
     const info: FrameInfo = { t: this.t, dt, reducedMotion: this.reducedMotion, quality: this.quality };
     for (const fn of this.frameFns) fn(info);
     const sway = this.reducedMotion ? 0 : (this.options.camera.sway ?? 1.2);
-    this.pose(sway * Math.sin((this.t * Math.PI * 2) / 17), sway * 0.35 * Math.sin((this.t * Math.PI * 2) / 23 + 1));
+    this.pose(sway * Math.sin((this.t * Math.PI * 2) / 17), sway * 0.35 * Math.sin((this.t * Math.PI * 2) / 23 + 1), true);
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
     for (const l of this.labels) l.update();
   }
 
-  /** Puts the camera at the base angle plus a small offset in degrees. */
-  private pose(dAz: number, dEl: number) {
+  /** Puts the camera at the base angle plus a small offset in degrees, blended into the shot when asked. */
+  private pose(dAz: number, dEl: number, withShot = false) {
     const c = this.options.camera;
-    const az = (((c.azimuth ?? 45) + dAz) * Math.PI) / 180;
-    const el = (((c.elevation ?? 30) + dEl) * Math.PI) / 180;
+    const shot = withShot ? this.shot : null;
+    const m = shot ? this.shotMix : 0;
+    const lerp = (a: number, b: number) => a + (b - a) * m;
+    const az = (lerp((c.azimuth ?? 45) + dAz, shot?.azimuth ?? 0) * Math.PI) / 180;
+    const el = (lerp((c.elevation ?? 30) + dEl, shot?.elevation ?? 0) * Math.PI) / 180;
+    const center = shot ? this.center.clone().lerp(W(...shot.focus), m) : this.center;
     const dir = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
-    this.camera.position.copy(this.center).addScaledVector(dir, 400);
+    this.camera.position.copy(center).addScaledVector(dir, 400);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this.center);
+    this.camera.lookAt(center);
+    if (!withShot) return;
+    // Zoom grows evenly on a log scale; the cut plane only moves in the last part of the blend.
+    const zoom = shot ? Math.exp(Math.log(shot.zoom) * m) : 1;
+    const cut = shot?.clip !== undefined ? Math.max(0, (m - 0.7) / 0.3) ** 2 : 0;
+    const near = 1 + (400 - (shot?.clip ?? 0) - 1) * cut;
+    if (this.camera.zoom !== zoom || this.camera.near !== near) {
+      this.camera.zoom = zoom;
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private fitFrustum() {

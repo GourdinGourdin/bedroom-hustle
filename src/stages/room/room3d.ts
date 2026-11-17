@@ -27,7 +27,9 @@ import {
   svgTexture,
   unlit,
 } from "../../scene3d";
-import type { Cell, FrameInfo, SceneHost, SceneHostOptions, SceneUpdate } from "../../scene3d";
+import type { Cell, FrameInfo, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
+import { arrivalMix, drawDesktop, screenShot } from "./arrival";
+import type { Arrival } from "./arrival";
 import { boxLabel, chartPoster, drawChat, drawDashboard, drawTerminal, hodlArt, neonArt, noteArt, pizzaArt, rocketPoster, rugArt, windowView } from "./art";
 import {
   AGENT_CAP, BED, BOXES, CABINET, CHAIR, DESK, FLOOR_LAMP, GPU, KEYBOARD, MONITOR, MONITOR2, NIGHTSTAND, PIZZA, PLANT, RACK, RIG,
@@ -47,6 +49,10 @@ export interface RoomData {
   prompt: string;
   /** What it pays, formatted. */
   payout: string;
+  /** A thread is live: the phone buzzes, notifications pop, the screen glows. `left` is the share of its time left. */
+  thread: { live: boolean; left: number };
+  /** The pull-out from the computer screen when arriving from the Screen stage. */
+  arrival: Arrival;
 }
 
 export const ROOM_OPTIONS: SceneHostOptions = {
@@ -79,10 +85,16 @@ export function setupRoom(host: SceneHost): SceneUpdate<RoomData> {
 
   // The latest data, read by the screens and the character.
   let latest: RoomData | null = null;
-  const screen = { last: -1, lastSlow: -1, progress: -1 };
+  const screen = { last: -1, lastSlow: -1, progress: -1, desktop: 0 };
+  const buzz = threadReaction(host);
 
   return (data, f) => {
     latest = data;
+    const mix = arrivalMix(data.arrival, performance.now());
+    screen.desktop = mix;
+    const cam = host.camera;
+    host.setShot(mix > 0 ? screenShot(cam.right - cam.left, cam.top - cam.bottom) : null, mix);
+    buzz(data.thread, f);
     furniture.update(data.owned.join(","), (fb, onFrame) => buildFurniture(fb, new Set(data.owned), onFrame, () => latest, screen));
     if (agents.update(data.agents.join(","), (ab, onFrame) => buildAgents(ab, data.agents, shelf.cell, onFrame))) {
       const hidden = hiddenCount(data.agents, AGENT_CAP);
@@ -238,7 +250,7 @@ function buildFurniture(
   own: Set<string>,
   onFrame: (fn: Ticker) => void,
   latest: () => RoomData | null,
-  screen: { last: number; lastSlow: number; progress: number },
+  screen: { last: number; lastSlow: number; progress: number; desktop: number },
 ) {
   const T = DESK.h;
   // The desk, the screens and the character.
@@ -248,18 +260,33 @@ function buildFurniture(
   b.tube([[MONITOR.u - 0.7, 0.8, T], [MONITOR.u - 1.2, 0.7, 4], [MONITOR.u - 3.7, 0.8, 0.8], [15.5, 1.1, 0.4]], 0.11, cable);
   b.tube([[RACK.depth, 8, 0.12], [7, 9.5, 0.12], [10, 6, 0.12], [12.5, 1.6, 0.3]], 0.1, mat("#3a4060", { rough: 0.6 }));
 
-  const main = monitor({ width: MONITOR.w, height: MONITOR.h, lift: MONITOR.lift });
+  const main = monitor({ width: MONITOR.w, height: MONITOR.h, lift: MONITOR.lift, px: 1024 });
   b.place(main.group, MONITOR.u, MONITOR.v, T);
   screen.last = -1;
   onFrame((f) => {
     const d = latest();
     if (!d) return;
     const moved = Math.abs(d.progress - screen.progress) > 0.01;
-    if (f.t - screen.last < 0.12 && !moved && screen.last >= 0) return;
+    if (main.light) {
+      // A live thread lights the screen up in the thread's pink.
+      main.light.color.set(d.thread.live ? "#ff7ac0" : "#8fb0ff");
+      const pulse = d.thread.live && !f.reducedMotion ? 6 * Math.sin(f.t * 5) : 0;
+      main.light.intensity = (d.working ? 18 + 3 * Math.sin(f.t * 2.3) : 12) + (d.thread.live ? 22 + pulse : 0);
+    }
+    if (f.t - screen.last < 0.12 && !moved && screen.last >= 0 && screen.desktop === 0 && !d.thread.live) return;
     screen.last = f.t;
     screen.progress = d.progress;
-    main.screen.draw((ctx, w, h) => drawChat(ctx, w, h, { t: f.t, working: d.working, progress: d.progress, prompt: d.prompt, payout: d.payout }));
-    if (main.light) main.light.intensity = d.working ? 18 + 3 * Math.sin(f.t * 2.3) : 12;
+    main.screen.draw((ctx, w, h) => {
+      drawChat(ctx, w, h, { t: f.t, working: d.working, progress: d.progress, prompt: d.prompt, payout: d.payout });
+      if (d.thread.live) drawThreadBanner(ctx, w, h, d.thread.left);
+      if (screen.desktop > 0) {
+        // The laptop's desktop fades into the room's own screen as the camera pulls out.
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, Math.max(0, (screen.desktop - 0.45) / 0.35));
+        drawDesktop(ctx, w, h);
+        ctx.restore();
+      }
+    });
   });
 
   if (own.has("monitor")) {
@@ -457,4 +484,115 @@ function buildBoxes(b: Builder) {
   cbox(u0, v0, 0, 5, 4, 4, true);
   cbox(u0 + 5.2, v0 + 1, 0, 3.6, 3.6, 3.2, false);
   cbox(u0 + 0.8, v0 + 0.5, 4, 3.6, 3, 3, false);
+}
+
+// ------------------------------------------------------------------ a live thread
+
+const NOTIFICATIONS = [
+  (n: number) => `♥ ${n} likes`,
+  (n: number) => `↻ ${Math.round(n / 4)} reposts`,
+  (n: number) => `+${Math.round(n / 9)} followers`,
+  () => `“this changed my life”`,
+  (n: number) => `♥ ${n + 37} likes`,
+  () => `“saving this”`,
+  (n: number) => `${Math.round(n / 6)} replies`,
+  () => `“ratio”`,
+];
+
+/**
+ * While a thread is live the phone on the nightstand buzzes in short bursts
+ * with its screen lit, and notifications pop up above it. Returns the
+ * per-frame update.
+ */
+function threadReaction(host: SceneHost): (thread: RoomData["thread"], f: FrameInfo) => void {
+  const phone = host.root.group.getObjectByName("room-phone") as THREE.Mesh | undefined;
+  const glass = host.root.group.getObjectByName("room-phone-screen") as THREE.Mesh | undefined;
+  const glassMat = glass?.material as THREE.MeshBasicMaterial | undefined;
+  const idle = glassMat?.color.clone();
+  if (glassMat) glassMat.toneMapped = false;
+  const base = phone ? { p: phone.position.clone(), r: phone.rotation.z } : null;
+  const glassBase = glass ? glass.position.clone() : null;
+  const at = { u: 2.95, v: 25.6, z: NIGHTSTAND.h + 0.4 };
+  const light = new THREE.PointLight("#ff8fd0", 0, 9, 2);
+  light.position.set(at.u, at.z + 1.2, at.v);
+  host.root.group.add(light);
+  const labels: SceneLabel[] = Array.from({ length: 4 }, () => {
+    const label = host.label("room-notif");
+    label.at(at.u, at.v, at.z + 1.4);
+    label.show(false);
+    return label;
+  });
+  let count = 0;
+  let shown = -1;
+  let likes = 120;
+  let wasLive = false;
+
+  return (thread, f) => {
+    const live = thread.live;
+    if (live && !wasLive) {
+      count = 0;
+      shown = -1;
+      likes = 120;
+    }
+    wasLive = live;
+    // Buzz: three quick bursts every 1.6 seconds.
+    const cycle = f.t % 1.6;
+    const buzzing = live && !f.reducedMotion && cycle < 0.51 && cycle % 0.17 < 0.12;
+    const jitter = buzzing ? Math.sin(f.t * 120) * 0.09 : 0;
+    if (phone && base) {
+      phone.position.set(base.p.x + jitter, base.p.y, base.p.z + jitter * 0.6);
+      phone.rotation.z = base.r + jitter * 0.6;
+    }
+    if (glass && glassBase) glass.position.set(glassBase.x + jitter, glassBase.y, glassBase.z + jitter * 0.6);
+    if (glassMat && idle) {
+      if (live) glassMat.color.set(f.reducedMotion || Math.sin(f.t * 6) > 0 ? "#ffffff" : "#ffb3dc");
+      else glassMat.color.copy(idle);
+    }
+    light.intensity = live ? (f.reducedMotion ? 10 : 8 + 4 * Math.sin(f.t * 6)) : 0;
+
+    // Notifications: a new one every 0.9 seconds, each rising and fading.
+    if (!live) {
+      if (shown !== -2) labels.forEach((l) => l.show(false));
+      shown = -2;
+      return;
+    }
+    const step = Math.floor(f.t / 0.9);
+    if (step === shown) return;
+    shown = step;
+    likes += 40 + ((step * 37) % 90);
+    const label = labels[count % labels.length]!;
+    const text = NOTIFICATIONS[count % NOTIFICATIONS.length]!(likes);
+    count++;
+    label.el.innerHTML = "";
+    const chip = document.createElement("span");
+    chip.className = "room-notif-chip";
+    if (f.reducedMotion) chip.dataset.still = "true";
+    chip.textContent = text;
+    label.el.appendChild(chip);
+    label.show(true);
+  };
+}
+
+/** A banner across the top of the monitor while a thread is live: the post going viral. */
+function drawThreadBanner(ctx: CanvasRenderingContext2D, w: number, h: number, left: number) {
+  const bh = h * 0.16;
+  const y = h * 0.16;
+  const x = w * 0.24;
+  const bw = w * 0.72;
+  const g = ctx.createLinearGradient(x, 0, x + bw, 0);
+  g.addColorStop(0, "#ff4f8b");
+  g.addColorStop(1, "#ff9a3d");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(x, y, bw, bh, bh * 0.3);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `900 ${bh * 0.42}px "Nunito Variable", Nunito, system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText("Your thread is going viral", x + bh * 0.35, y + bh * 0.42);
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(x + bh * 0.35, y + bh * 0.78, bw - bh * 0.7, bh * 0.08);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x + bh * 0.35, y + bh * 0.78, (bw - bh * 0.7) * Math.max(0, Math.min(1, left)), bh * 0.08);
 }

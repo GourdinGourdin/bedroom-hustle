@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { COIN_ICON, INCOME_ICON, PixelIcon } from "../art";
 import type { GameView } from "../rules/rules";
 import { stageDefinition } from "../stages/registry";
 import { formatIncome, formatMoney, formatSignedMoney } from "./formatMoney";
 import { formatPlayTime } from "./formatPlayTime";
 import { Button } from "./kit";
+import { STAGE_ARRIVAL_EVENT } from "./stageArrival";
+import type { StageArrivalDetail } from "./stageArrival";
 import type { AwaySummary } from "./useGame";
 
 export interface Transition {
@@ -41,6 +43,12 @@ export function useStageTransition(view: GameView): { transition: Transition | n
 
 const BLINDS = 10;
 
+function announceArrival(stageId: string, phase: "card" | "go", reducedMotion: boolean): StageArrivalDetail {
+  const detail: StageArrivalDetail = { stageId, phase, reducedMotion, seeThrough: false };
+  window.dispatchEvent(new CustomEvent(STAGE_ARRIVAL_EVENT, { detail }));
+  return detail;
+}
+
 /**
  * Between stages: pixel blinds close over the old stage, the new stage's
  * title card says the player starts again from nothing, and the blinds open
@@ -57,16 +65,24 @@ export function StageTransition({
 }) {
   const stage = stageDefinition(transition.stageId);
   const [leaving, setLeaving] = useState(false);
+  const [seeThrough, setSeeThrough] = useState(false);
+  useLayoutEffect(() => {
+    setSeeThrough(announceArrival(transition.stageId, "card", reducedMotion).seeThrough);
+    // Announced once, when the card appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const finish = useCallback(() => {
+    announceArrival(transition.stageId, "go", reducedMotion);
     if (reducedMotion) return onDone();
     setLeaving(true);
     setTimeout(onDone, 420);
-  }, [onDone, reducedMotion]);
+  }, [onDone, reducedMotion, transition.stageId]);
 
   return (
     <div
       className="transition"
       data-leaving={leaving || undefined}
+      data-see-through={seeThrough || undefined}
       data-reduced={reducedMotion || undefined}
       role="dialog"
       aria-modal="true"

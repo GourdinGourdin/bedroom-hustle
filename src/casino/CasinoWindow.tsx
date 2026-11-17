@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { CARDS_ICON, PixelIcon } from "../art";
 import { Window, formatMoney, formatSignedMoney } from "../ui/kit";
 import { clampBet, quickBet } from "./bet";
 import { BlackjackTable } from "./BlackjackTable";
-import { BetBar } from "./parts";
+import { BetBar, Chip } from "./parts";
 import { RouletteTable } from "./RouletteTable";
-import { CHIPS } from "./sprites";
 import "./casino.css";
 
 /**
@@ -63,17 +61,28 @@ export function CasinoWindow({ money, onResult, onClose, reducedMotion }: Casino
   const shared = { money, bet: shownBet, onResult: report, onBusyChange: setBusy, reducedMotion, betBar };
 
   return (
-    <Window title="Casino" icon={CARDS_ICON} onClose={onClose} className="casino-window">
+    <Window
+      title={
+        <>
+          <span className="casino-title-chip" aria-hidden="true">
+            <Chip color="red" />
+          </span>
+          Casino
+        </>
+      }
+      onClose={onClose}
+      className="casino-window"
+    >
       <div className="casino" ref={ref} data-motion={reducedMotion ? "reduced" : "full"}>
         <header className="casino-marquee">
           <span className="casino-bulbs" aria-hidden="true" />
           <div className="casino-marquee-inner">
-            <PixelIcon sprite={CHIPS.red} scale={2} />
+            <Chip color="red" />
             <div className="casino-marquee-text">
               <span className="casino-name">High Variance Club</span>
               <span className="casino-tagline">Diversify your income streams</span>
             </div>
-            <PixelIcon sprite={CHIPS.gold} scale={2} />
+            <Chip color="gold" />
           </div>
         </header>
 
@@ -107,7 +116,7 @@ export function CasinoWindow({ money, onResult, onClose, reducedMotion }: Casino
         {game === "blackjack" ? (
           <BlackjackTable key="bj" {...shared} />
         ) : (
-          <RouletteTable key="rl" {...shared} wheelScale={width >= 520 ? 3 : 2} />
+          <RouletteTable key="rl" {...shared} wheelSize={width >= 520 ? 264 : width >= 380 ? 196 : 176} />
         )}
 
         <p className="casino-fine">In-game money only. The house edge is real; the money is not.</p>

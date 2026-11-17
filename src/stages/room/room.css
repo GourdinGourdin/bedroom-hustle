@@ -1,0 +1,280 @@
+/* The Room's controls over the 3D view: "Post a thread" and the notifications of a live thread. */
+
+.room-thread {
+  --thread-a: #ff4f8b;
+  --thread-b: #ff9a3d;
+  position: absolute;
+  left: var(--s4);
+  bottom: var(--s4);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(270px, calc(100% - var(--s6)));
+  font-family: var(--font-ui);
+}
+
+.room-thread-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--r-lg);
+  font: inherit;
+  text-align: left;
+  color: #fff;
+  background: linear-gradient(135deg, var(--thread-a), var(--thread-b));
+  box-shadow: 0 10px 28px -8px rgb(255 79 139 / 0.7), var(--shadow-md), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--step-fast) var(--ease), filter var(--step-fast);
+}
+
+.room-thread-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.room-thread-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.room-thread-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.room-thread-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.room-thread-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.room-thread-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-md);
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.room-thread-sub {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+.room-thread-mult {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: var(--num-md);
+  font-weight: 900;
+  color: #c2185b;
+  background: #fff;
+}
+
+.room-thread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.35);
+  animation: room-live 1.1s ease-in-out infinite;
+}
+
+@keyframes room-live {
+  50% {
+    box-shadow: 0 0 0 6px rgb(255 255 255 / 0);
+  }
+}
+
+/* Live: the button glows and breathes. */
+.room-thread[data-state="live"] .room-thread-btn {
+  cursor: default;
+  animation: room-glow 1.6s ease-in-out infinite;
+}
+
+.room-thread[data-state="live"] .room-thread-btn:disabled {
+  opacity: 1;
+}
+
+@keyframes room-glow {
+  50% {
+    box-shadow: 0 10px 40px -4px rgb(255 79 139 / 0.95), var(--shadow-md), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+}
+
+/* Cooling down: a calm surface; the bar fills until the next thread. */
+.room-thread[data-state="cooldown"] .room-thread-btn {
+  color: var(--text-soft);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: var(--hairline-strong);
+  box-shadow: var(--shadow-md), var(--edge);
+  backdrop-filter: blur(8px);
+  cursor: not-allowed;
+}
+
+.room-thread[data-state="cooldown"] .room-thread-icon {
+  color: var(--text-dim);
+  background: var(--well);
+}
+
+.room-thread-bar {
+  display: block;
+  height: 6px;
+  margin: 0 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.room-thread-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--thread-a), var(--thread-b));
+}
+
+.room-thread[data-state="cooldown"] .room-thread-bar span {
+  background: var(--text-faint);
+}
+
+/* Notifications popping over the phone while a thread is live. */
+.room-notif {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.room-notif-chip {
+  display: block;
+  padding: 4px 11px 5px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff;
+  background: linear-gradient(135deg, #ff4f8b, #ff7a5c);
+  box-shadow: 0 6px 16px -4px rgb(255 79 139 / 0.7);
+  animation: room-notif 2.6s var(--ease) both;
+}
+
+.room-notif-chip[data-still] {
+  animation: room-notif-still 2.6s linear both;
+}
+
+@keyframes room-notif {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.95);
+  }
+}
+
+@keyframes room-notif-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: the room fades in instead of the camera pull-out. */
+.stage-view[data-arriving] .scene3d {
+  animation: room-fade 650ms var(--ease) both;
+}
+
+@keyframes room-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-thread-dot,
+  .room-thread[data-state="live"] .room-thread-btn {
+    animation: none;
+  }
+}
+
+
+/* Phones: a compact pill in the corner, so the room stays in view. */
+@media (max-width: 860px) {
+  .room-thread {
+    left: var(--s2);
+    bottom: var(--s2);
+    width: auto;
+    max-width: calc(100% - var(--s4));
+    gap: 4px;
+  }
+
+  .room-thread-btn {
+    gap: var(--s2);
+    padding: 5px 12px 5px 5px;
+    border-radius: 999px;
+  }
+
+  .room-thread-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+  }
+
+  .room-thread-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .room-thread-title {
+    font-size: var(--text-sm);
+  }
+
+  .room-thread-sub {
+    font-size: 11.5px;
+  }
+
+  .room-thread-mult {
+    padding: 1px 8px;
+    font-size: var(--num-sm);
+  }
+
+  .room-thread-bar {
+    height: 4px;
+    margin: 0 14px;
+  }
+
+  .room-notif-chip {
+    padding: 2px 8px 3px;
+    font-size: 11px;
+  }
+}

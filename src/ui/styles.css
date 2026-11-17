@@ -932,6 +932,26 @@ button {
   }
 }
 
+/* A view that stages its own arrival shows dimmed behind the card instead of the blinds. */
+.transition[data-see-through] .transition-blinds {
+  display: none;
+}
+
+.transition[data-see-through] {
+  background: color-mix(in srgb, var(--c-ink0) 45%, transparent);
+  animation: fade-in 300ms var(--ease);
+}
+
+.transition[data-see-through][data-leaving] {
+  animation: fade-out 320ms var(--ease) both;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 .transition-card {
   position: relative;
   width: min(480px, 100%);
