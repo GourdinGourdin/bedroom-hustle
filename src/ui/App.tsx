@@ -1,5 +1,6 @@
 import { PALETTE } from "../art";
 import { stageDefinition } from "../stages/registry";
+import { useSoundEffects } from "../sound";
 import { GainLayer, useGainFloats } from "./feedback";
 import { useReducedMotion } from "./kit";
 import { AwayDialog, EndScreen, StageTransition, useStageTransition } from "./overlays";
@@ -18,6 +19,7 @@ export function App() {
   const stage = stageDefinition(view.stage.id);
   const { transition, dismissTransition } = useStageTransition(view);
   const { gains, recordPointer } = useGainFloats(view);
+  useSoundEffects(view);
   const StageView = stage.View;
   const runAgain = () => act({ type: "runAgain", seed: newSeed() });
   const triggerSignature = () => {
