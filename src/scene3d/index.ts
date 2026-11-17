@@ -6,7 +6,7 @@
 export { Builder, COLORS, GIG_COLORS, LiveTexture, Limb, TEXTURE_FONT, W, canvasTexture, disposeTree, glow, mat, plankTexture, printed, svgTexture, unlit, wallTexture } from "./core";
 export type { MatOptions, V3 } from "./core";
 export { Rebuildable, SceneHost, keepInLight } from "./host";
-export type { CameraOptions, FrameInfo, LightOptions, RoomBounds, SceneHostOptions, SceneLabel } from "./host";
+export type { CameraOptions, CameraShot, FrameInfo, LightOptions, RoomBounds, SceneHostOptions, SceneLabel } from "./host";
 export { HERO, bot, chair, desk, floorLamp, keyboard, lookFor, monitor, person, plant, rack, roomShell } from "./pieces";
 export type { Cell, DeskOptions, Look, MonitorOptions, PersonPiece, Piece, RackOptions, RoomShellOptions } from "./pieces";
 export { effectiveQuality, getQualitySetting, setQualitySetting, useQuality } from "./quality";
