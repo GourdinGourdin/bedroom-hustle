@@ -334,47 +334,47 @@ const gpuCluster: PixelSprite = {
   ],
 };
 
-/** Funding rounds (lifestyle). */
+/** The road to IPO (lifestyle). */
 const friendsFamily: PixelSprite = {
-  // A potted plant bought with Mum's cheque.
+  // A framed certificate of incorporation with a red seal.
   rows: [
-    "......0..0......",
-    ".....0g00g0.....",
-    "..00.0gg0g0.00..",
-    ".0gg00gg0gg0gg0.",
-    ".0Ggg0Gg0g0ggG0.",
-    "..0GGg0g0g0GG0..",
-    "...00Gg0gGG00...",
-    ".....0GgG0......",
-    "......0G0.......",
-    "...0000000000...",
-    "...0wwwwwwww0...",
-    "....0wwwwww0....",
-    "....0WwwwwW0....",
-    "....0WWWWWW0....",
-    ".....000000.....",
+    "................",
+    ".00000000000000.",
+    ".0wwwwwwwwwwww0.",
+    ".0w9999999999w0.",
+    ".0w9933333399w0.",
+    ".0w9999999999w0.",
+    ".0w9777777779w0.",
+    ".0w9999999999w0.",
+    ".0w9777777999w0.",
+    ".0w9999999999w0.",
+    ".0w99999999rr90.",
+    ".0w9999999rRRw0.",
+    ".0w99999999RR90.",
+    ".0wwwwwwwwwwww0.",
+    ".00000000000000.",
     "................",
   ],
 };
 
 const seed: PixelSprite = {
-  // A sprouting seed on a gold coin: the seed round.
+  // The company logo: a green badge with an H, on a dark sign.
   rows: [
-    "......00.00.....",
-    ".....0gg0gg0....",
-    ".....0Ggg0gG0...",
-    "......00g000....",
-    "........g.......",
-    "........G.......",
-    "....00000000....",
-    "...0yyyyyyyy0...",
-    "..0yyuyyyyyyY0..",
-    "..0yuyyyy0yyY0..",
-    "..0yyyyy0y0yY0..",
-    "..0yyyyy000yY0..",
-    "..0YyyyyyyyYY0..",
-    "...0YYYYYYYY0...",
-    "....00000000....",
+    "................",
+    "................",
+    "................",
+    "0000000000000000",
+    "0111000111111110",
+    "0110ggg011111110",
+    "00g9g9g001999910",
+    "00g999g001111110",
+    "00g9g9g001999110",
+    "0110ggg011111110",
+    "0111000111111110",
+    "0000000000000000",
+    "................",
+    "................",
+    "................",
     "................",
   ],
 };

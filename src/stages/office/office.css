@@ -1,0 +1,186 @@
+/* The Office view's overlays: the funding offer and the team counters. */
+
+.office-offer,
+.office-offer-wait {
+  position: absolute;
+  top: var(--s3);
+  left: var(--s3);
+  z-index: 2;
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+}
+
+.office-offer-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px 12px 7px;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.office-offer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.office-offer {
+  width: min(250px, calc(100% - 2 * var(--s3)));
+  padding: var(--s3) var(--s3) var(--s3);
+  border-radius: var(--r-lg);
+  border-color: color-mix(in srgb, var(--money) 55%, transparent);
+  box-shadow: var(--shadow-lg), 0 0 0 3px color-mix(in srgb, var(--money) 18%, transparent);
+  animation: office-offer-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.office-offer-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--money);
+}
+
+.office-offer-name {
+  margin-top: 2px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.office-offer-amount {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--money);
+  font-variant-numeric: tabular-nums;
+}
+
+.office-offer-terms {
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.office-offer-time {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.office-offer-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.office-offer-fill {
+  height: 100%;
+  background: var(--money);
+  transform-origin: left center;
+  transition: transform 200ms linear;
+}
+
+.office-offer-accept {
+  width: 100%;
+  margin-top: var(--s2);
+}
+
+@keyframes office-offer-in {
+  from {
+    transform: translateY(-10px) scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-offer {
+    animation: none;
+  }
+  .office-offer-fill {
+    transition: none;
+  }
+}
+
+/* Small views (phones): a compact card in one block. */
+@media (max-width: 860px) {
+  .office-offer {
+    top: var(--s2);
+    left: var(--s2);
+    width: 168px;
+    padding: 6px 10px 8px;
+    border-radius: var(--r-md);
+  }
+  .office-offer-kicker,
+  .office-offer-terms {
+    display: none;
+  }
+  .office-offer-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .office-offer-name {
+    margin: 0;
+    font-size: 13px;
+  }
+  .office-offer-amount {
+    margin: 0;
+    font-size: 17px;
+  }
+  .office-offer-time {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .office-offer .office-offer-accept {
+    margin-top: 6px;
+    min-height: 28px;
+  }
+  .office-offer-wait {
+    top: var(--s2);
+    left: var(--s2);
+  }
+  .scene3d-label.office-team-count {
+    font-size: 10px;
+    padding: 1px 7px 2px 5px;
+    gap: 4px;
+  }
+  .office-team-count::before {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+/* A team's counter over its pod, with a dot in the team's colour. */
+.scene3d-label.office-team-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 9px 3px 7px;
+}
+
+.office-team-count::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--team, var(--accent));
+}
