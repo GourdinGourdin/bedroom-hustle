@@ -2,7 +2,7 @@ import type { StageBalance } from "../../rules/rules";
 
 /**
  * The World stage's economy: the global company after the IPO. Its gigs are
- * five markets, each a region of the world map; its automation is offices
+ * seven markets, each a region of the globe; its automation is offices
  * opened in a market; its skills are global programmes; its equipment is
  * infrastructure; its lifestyle ladder is the landmarks of a global company.
  * The last landmark is the final stage goal: buying it ends the game.
@@ -28,12 +28,17 @@ export const balance: StageBalance = {
   },
   tapSeconds: 0.5,
   agentCostGrowth: 1.15,
+  // Seven markets (spec story 7). The two added in version three, South Asia
+  // and Oceania, have first-pass numbers; ticket 10 sets the final ones. The
+  // ids of the first five are kept so World saves keep their offices.
   gigs: [
-    { id: "north-america", name: "North America", unlockPrice: 0, durationSeconds: 4, payout: 4_000_000, agentBaseCost: 40_000_000 },
-    { id: "europe", name: "Europe", unlockPrice: 150_000_000, durationSeconds: 8, payout: 30_000_000, agentBaseCost: 180_000_000 },
-    { id: "asia-pacific", name: "Asia-Pacific", unlockPrice: 90_000_000_000, durationSeconds: 16, payout: 1_100_000_000, agentBaseCost: 110_000_000_000 },
-    { id: "latin-america", name: "Latin America", unlockPrice: 640_000_000_000, durationSeconds: 32, payout: 6_200_000_000, agentBaseCost: 780_000_000_000 },
-    { id: "middle-east-africa", name: "Middle East & Africa", unlockPrice: 3_100_000_000_000, durationSeconds: 64, payout: 31_000_000_000, agentBaseCost: 3_800_000_000_000 },
+    { id: "north-america", name: "North America, where it's called freedom", unlockPrice: 0, durationSeconds: 4, payout: 4_000_000, agentBaseCost: 40_000_000 },
+    { id: "europe", name: "Europe, after 400 pages of consent forms", unlockPrice: 150_000_000, durationSeconds: 8, payout: 30_000_000, agentBaseCost: 180_000_000 },
+    { id: "asia-pacific", name: "East Asia, who already built it cheaper", unlockPrice: 90_000_000_000, durationSeconds: 16, payout: 1_100_000_000, agentBaseCost: 110_000_000_000 },
+    { id: "south-asia", name: "South Asia, a billion users on one server", unlockPrice: 250_000_000_000, durationSeconds: 24, payout: 2_700_000_000, agentBaseCost: 310_000_000_000 },
+    { id: "latin-america", name: "Latin America, launched in Spanish, fixed in Portuguese", unlockPrice: 640_000_000_000, durationSeconds: 32, payout: 6_200_000_000, agentBaseCost: 780_000_000_000 },
+    { id: "middle-east-africa", name: "Middle East & Africa, sovereign funds included", unlockPrice: 3_100_000_000_000, durationSeconds: 64, payout: 31_000_000_000, agentBaseCost: 3_800_000_000_000 },
+    { id: "oceania", name: "Oceania, where even the latency bites", unlockPrice: 9_000_000_000_000, durationSeconds: 110, payout: 92_000_000_000, agentBaseCost: 11_000_000_000_000 },
   ],
   skills: [
     {
@@ -50,7 +55,7 @@ export const balance: StageBalance = {
       baseCost: 15_000_000_000,
       costGrowth: 1.2455,
       payoutBoostPerLevel: 0.05,
-      affects: ["asia-pacific", "latin-america", "middle-east-africa"],
+      affects: ["asia-pacific", "south-asia", "latin-america", "middle-east-africa", "oceania"],
     },
     {
       id: "ambassadors",
@@ -58,7 +63,7 @@ export const balance: StageBalance = {
       baseCost: 5_600_000_000,
       costGrowth: 1.1423,
       payoutBoostPerLevel: 0.03,
-      affects: ["north-america", "europe", "asia-pacific", "latin-america", "middle-east-africa"],
+      affects: ["north-america", "europe", "asia-pacific", "south-asia", "latin-america", "middle-east-africa", "oceania"],
     },
     {
       id: "policy",
@@ -66,7 +71,7 @@ export const balance: StageBalance = {
       baseCost: 64_000_000_000,
       costGrowth: 1.193,
       payoutBoostPerLevel: 0.04,
-      affects: ["north-america", "europe", "asia-pacific", "latin-america", "middle-east-africa"],
+      affects: ["north-america", "europe", "asia-pacific", "south-asia", "latin-america", "middle-east-africa", "oceania"],
     },
   ],
   equipment: [

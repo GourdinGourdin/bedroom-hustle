@@ -24,7 +24,7 @@ export const emblem: PixelSprite = {
 };
 
 /**
- * Icons for the World stage's items, by id: the five markets as their
+ * Icons for the World stage's items, by id: the seven markets as their
  * continents, the global programmes, the infrastructure ladder and the
  * landmarks ending in the final stage goal.
  */
@@ -87,6 +87,46 @@ export const icons: StageIcons = {
       "........0GgGG0..",
       ".........0G00...",
       "..........0.....",
+    ],
+  },
+  "south-asia": {
+    rows: [
+      "....00000000....",
+      "...0hhhhhhhh0...",
+      "..0hgggggggggh0.",
+      ".0hggggggggggG0.",
+      "0hgggggggggggG0.",
+      "0Gggggggggggg0..",
+      ".0GggggggggG0...",
+      "..0gggggggg0....",
+      "..0Gggggggg0....",
+      "...0gggggG0.....",
+      "...0Gggggg0.....",
+      "....0ggggG0.....",
+      ".....0ggG0..00..",
+      ".....0Gg0..0hG0.",
+      "......0G0...00..",
+      ".......0........",
+    ],
+  },
+  "oceania": {
+    rows: [
+      "................",
+      "......0..00.....",
+      "...000h00hh0....",
+      "..0hhgggggGh0...",
+      ".0hggggggggGh0..",
+      "0hgggggggggggh0.",
+      "0ggggggggggggG0.",
+      "0Gggggggggggg0..",
+      ".0GggggggggGG0..",
+      "..00GGggggG00...",
+      "....000Gg00.....",
+      ".......00....00.",
+      "......00....0hG0",
+      ".....0hG0..0hG0.",
+      "......00...0G0..",
+      "............0...",
     ],
   },
   "latin-america": {
