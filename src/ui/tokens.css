@@ -3,8 +3,8 @@
  *
  * The look (version three): soft dark slate panels with rounded corners and
  * soft shadows, one friendly rounded font (Nunito, bundled with the game),
- * big clear numbers. The colour names (--c-*) are kept from the pixel
- * version so older stage code still reads them; prefer the semantic roles.
+ * big clear numbers. The colour names (--c-*) are the raw
+ * colours (icons and stage accents use them); prefer the semantic roles.
  */
 :root {
   /* Neutrals, darkest to lightest: a cool slate that sits well beside the 3D rooms. */
@@ -66,9 +66,6 @@
   /* The colour behind 3D scenes. */
   --scene-bg: #1d1f26;
 
-  /* Kept for older code: the width of a thin outline. */
-  --px: 1px;
-
   /* Spacing scale (multiples of 4). */
   --s1: 4px;
   --s2: 8px;
@@ -90,14 +87,8 @@
   /* A faint light top edge that makes panels read as raised. */
   --edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  /*
-   * Type: one rounded font, Nunito, bundled with the game. The older names
-   * (--font-num, --font-pixel, --font-caps) now point at it too.
-   */
+  /* Type: one rounded font, Nunito, bundled with the game. */
   --font-ui: "Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif;
-  --font-num: var(--font-ui);
-  --font-pixel: var(--font-ui);
-  --font-caps: var(--font-ui);
   --text-xs: 12px;
   --text-sm: 14px;
   --text-md: 16px;

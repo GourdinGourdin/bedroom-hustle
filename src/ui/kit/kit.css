@@ -1,41 +1,5 @@
 /* Design-system components. Built on the tokens and the .frame classes in tokens.css. */
 
-.pixel-icon {
-  image-rendering: pixelated;
-  flex: none;
-  display: block;
-}
-
-/* --- Panel ----------------------------------------------------------------- */
-
-.panel {
-  padding: var(--s4);
-  position: relative;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin: 0 0 var(--s3);
-}
-
-.panel-title {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  color: var(--text-soft);
-  flex: 1;
-}
-
-.panel-aside {
-  font-size: var(--num-sm);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--income);
-}
-
 /* --- Button ---------------------------------------------------------------- */
 
 .btn {
@@ -134,7 +98,7 @@
   cursor: not-allowed;
 }
 
-.btn:disabled .pixel-icon {
+.btn:disabled .icon {
   opacity: 0.5;
   filter: grayscale(1);
 }

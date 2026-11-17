@@ -1,0 +1,40 @@
+/* Game icons (src/ui/icons). Each tone has a bright glyph colour and a tint for tiles. */
+
+.icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-size, 20px);
+  height: var(--icon-size, 20px);
+  color: var(--tone-fg);
+}
+
+.icon[data-tone="blue"] { --tone-fg: var(--c-blue3); --tone-bg: var(--c-blue2); }
+.icon[data-tone="violet"] { --tone-fg: var(--c-violet2); --tone-bg: var(--c-violet2); }
+.icon[data-tone="green"] { --tone-fg: var(--c-green3); --tone-bg: var(--c-green2); }
+.icon[data-tone="gold"] { --tone-fg: var(--c-gold3); --tone-bg: var(--c-gold2); }
+.icon[data-tone="red"] { --tone-fg: var(--c-red3); --tone-bg: var(--c-red2); }
+.icon[data-tone="pink"] { --tone-fg: var(--c-pink3); --tone-bg: var(--c-pink2); }
+.icon[data-tone="grey"] { --tone-fg: var(--c-paper0); --tone-bg: var(--c-ink6); }
+
+.icon-tile {
+  border-radius: calc(var(--icon-size, 20px) * 0.28);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone-bg) 30%, var(--well)), color-mix(in srgb, var(--tone-bg) 14%, var(--well)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone-bg) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.glyph {
+  display: block;
+  flex: none;
+}
+
+/* The glyph follows the box, so a container's stylesheet can resize an icon. */
+.icon-bare .glyph {
+  width: 100%;
+  height: 100%;
+}
+
+.icon-tile .glyph {
+  width: 62%;
+  height: 62%;
+}

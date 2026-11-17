@@ -1,20 +1,19 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { AGENT_ICON, EQUIPMENT_ICON, GIG_ICON, LIFESTYLE_ICON, LOCK_ICON, GOAL_ICON, PixelIcon } from "../art";
-import type { PixelSprite } from "../art";
+import { AGENT_ICON, EQUIPMENT_ICON, GIG_ICON, LIFESTYLE_ICON, LOCK_ICON, GOAL_ICON, Icon } from "./icons";
+import type { IconDef } from "./icons";
 import type { Action, EquipmentView, GameView, GigView, LifestyleView, SkillView } from "../rules/rules";
 import { itemIcon } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
 import { formatDuration, formatIncome, formatMoney, formatPayout } from "./formatMoney";
 import { Button, ProgressBar, useJustBecameTrue } from "./kit";
-import { SignatureControl } from "./SignatureControl";
 
 type TabId = "gigs" | "automation" | "upgrades" | "lifestyle";
 
 interface Tab {
   id: TabId;
   title: string;
-  icon: PixelSprite;
+  icon: IconDef;
   /** True when something in the tab can be bought now. */
   marker: boolean;
 }
@@ -40,7 +39,6 @@ export function SidePanel({ view, stage, act }: { view: GameView; stage: StageDe
 
   return (
     <aside className="side" aria-label="Things to buy">
-      <SignatureControl signature={view.signature} act={act} />
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button
@@ -53,7 +51,7 @@ export function SidePanel({ view, stage, act }: { view: GameView; stage: StageDe
             className="tab"
             onClick={() => setTab(t.id)}
           >
-            <PixelIcon sprite={t.icon} scale={1} />
+            <Icon icon={t.icon} size={18} />
             <span className="tab-title">{t.title}</span>
             {t.marker && (
               <span className="tab-marker" aria-label="something affordable">
@@ -100,7 +98,7 @@ function Item({
   onPress,
   pressLabel,
 }: {
-  icon: PixelSprite;
+  icon: IconDef;
   name: string;
   meta?: ReactNode;
   state?: "open" | "locked" | "owned" | "working" | "goal";
@@ -114,7 +112,7 @@ function Item({
   const body = (
     <>
       <span className="item-slot">
-        <PixelIcon sprite={state === "locked" ? LOCK_ICON : icon} scale={2} />
+        <Icon icon={state === "locked" ? LOCK_ICON : icon} size={44} variant="tile" />
       </span>
       <span className="item-text">
         <span className="item-name">{name}</span>
@@ -287,7 +285,7 @@ function SkillItem({ skill, stage, act }: { skill: SkillView; stage: StageDefini
           ) : (
             <span className="skill-gigs" title={skill.affects.map((gig) => gig.name).join("\n")}>
               {skill.affects.map((gig) => (
-                <PixelIcon key={gig.gigId} sprite={itemIcon(stage, "gig", gig.gigId)} scale={1} label={gig.name} />
+                <Icon key={gig.gigId} icon={itemIcon(stage, "gig", gig.gigId)} size={16} label={gig.name} />
               ))}
             </span>
           )}

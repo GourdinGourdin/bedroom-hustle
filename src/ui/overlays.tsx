@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { COIN_ICON, INCOME_ICON, PixelIcon } from "../art";
+import { COIN_ICON, INCOME_ICON, Icon } from "./icons";
 import type { GameView } from "../rules/rules";
 import { stageDefinition } from "../stages/registry";
 import { formatIncome, formatMoney, formatSignedMoney } from "./formatMoney";
@@ -51,7 +51,7 @@ function announceArrival(stageId: string, phase: "card" | "go", reducedMotion: b
 }
 
 /**
- * Between stages: pixel blinds close over the old stage, the new stage's
+ * Between stages: blinds close over the old stage, the new stage's
  * title card says the player starts again from nothing, and the blinds open
  * on the new view.
  */
@@ -97,7 +97,7 @@ export function StageTransition({
       <div className="frame frame-raised transition-card">
         <p className="transition-kicker">You bought: {transition.goalName}</p>
         <div className="transition-emblem">
-          <PixelIcon sprite={stage.emblem} scale={5} />
+          <Icon icon={stage.emblem} size={64} />
         </div>
         <p className="transition-stage">
           Stage {transition.index + 1} of {transition.count}
@@ -109,13 +109,13 @@ export function StageTransition({
         <dl className="transition-carry">
           <div>
             <dt>
-              <PixelIcon sprite={COIN_ICON} scale={1} /> Starting money
+              <Icon icon={COIN_ICON} size={16} /> Starting money
             </dt>
             <dd className="money-text">{formatMoney(0)}</dd>
           </div>
           <div>
             <dt>
-              <PixelIcon sprite={INCOME_ICON} scale={1} /> Income
+              <Icon icon={INCOME_ICON} size={16} /> Income
             </dt>
             <dd className="income-text">{formatIncome(0)}</dd>
           </div>
@@ -213,7 +213,7 @@ export function AwayDialog({
         </h2>
         <p className="modal-text">You were gone {formatPlayTime(away.seconds)}.</p>
         <p className="away-earned">
-          <PixelIcon sprite={COIN_ICON} scale={2} />
+          <Icon icon={COIN_ICON} size={36} />
           <span className="money-text">+{formatMoney(away.moneyEarned)}</span>
         </p>
         {away.capped && <p className="modal-note">Only the first {formatPlayTime(offlineCapSeconds)} away pay out.</p>}

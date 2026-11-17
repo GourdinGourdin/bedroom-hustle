@@ -23,11 +23,6 @@
   font-family: var(--font-ui);
 }
 
-.glyph {
-  display: block;
-  flex: none;
-}
-
 /* --- Wallpaper ------------------------------------------------------------- */
 
 .screen-wallpaper {

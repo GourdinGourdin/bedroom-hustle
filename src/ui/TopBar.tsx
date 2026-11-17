@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { COIN_ICON, GOAL_ICON, INCOME_ICON, PixelIcon } from "../art";
+import { COIN_ICON, GOAL_ICON, INCOME_ICON, Icon } from "./icons";
 import type { GameView } from "../rules/rules";
 import { allStages } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
@@ -30,7 +30,7 @@ export function TopBar({
     <header className="topbar">
       <div className="hud-stage">
         <span className="hud-emblem">
-          <PixelIcon sprite={stage.emblem} scale={2} />
+          <Icon icon={stage.emblem} size={26} />
         </span>
         <span className="hud-stage-text">
           <span className="hud-caption">
@@ -56,18 +56,18 @@ export function TopBar({
       </div>
 
       <div className="hud-money">
-        <PixelIcon sprite={COIN_ICON} scale={2} className="hud-coin" />
+        <Icon icon={COIN_ICON} size={30} className="hud-coin" />
         <span className="hud-money-text">
           <MoneyCounter amount={view.money} />
           <span className="hud-income" title={incomeTitle(view)}>
-            <PixelIcon sprite={INCOME_ICON} scale={1} />
+            <Icon icon={INCOME_ICON} size={16} />
             {formatIncome(view.incomePerSecond)}
           </span>
         </span>
       </div>
 
       <div className="hud-goal" data-ready={goal.canBuy || undefined}>
-        <PixelIcon sprite={GOAL_ICON} scale={2} className="hud-flag" />
+        <Icon icon={GOAL_ICON} size={30} className="hud-flag" />
         <span className="hud-goal-text">
           <span className="hud-caption">
             <span className="hud-goal-stage">{view.stage.name} · </span>

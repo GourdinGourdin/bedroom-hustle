@@ -29,10 +29,6 @@ function emit() {
   for (const l of listeners) l();
 }
 
-export function getQualitySetting(): QualitySetting {
-  return setting;
-}
-
 export function setQualitySetting(next: QualitySetting) {
   setting = next;
   try {
