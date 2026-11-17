@@ -59,7 +59,11 @@ export function UniverseView({ view, act, reducedMotion, signature, triggerSigna
     if (!p.moved && Math.abs(e.clientX - p.x) > DRAG_SLOP) {
       p.moved = true;
       nav.dragging = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // The pointer is already gone (a cancelled touch): the drag still works without capture.
+      }
       setTurned(true);
     }
     if (!p.moved) return;
@@ -68,7 +72,7 @@ export function UniverseView({ view, act, reducedMotion, signature, triggerSigna
     const delta = ((e.clientX - p.last) / width) * Math.PI * 1.2;
     nav.angle += delta;
     const dt = Math.max(1, now - p.time) / 1000;
-    nav.spin = nav.spin * 0.5 + (delta / dt) * 0.5;
+    nav.spin = Math.max(-3, Math.min(3, nav.spin * 0.5 + (delta / dt) * 0.5));
     p.last = e.clientX;
     p.time = now;
   };
@@ -90,7 +94,11 @@ export function UniverseView({ view, act, reducedMotion, signature, triggerSigna
       onPointerCancel={onPointerUp}
     >
       <Scene3D data={data} options={STAR_MAP_OPTIONS} setup={setupStarMap} reducedMotion={reducedMotion}>
-        {!turned && <p className="uni-hint">Drag to turn the map · tap to speed up the colony you work</p>}
+        {!turned && (
+          <p className="uni-hint">
+            Drag to turn the map<span className="uni-hint-more"> · tap to speed up the colony you work</span>
+          </p>
+        )}
       </Scene3D>
     </div>
   );

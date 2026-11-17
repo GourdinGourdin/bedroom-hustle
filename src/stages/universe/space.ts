@@ -491,7 +491,7 @@ export function asteroidBelt(inner: number, outer: number, count: number) {
         const c = w / 2;
         const g = ctx.createRadialGradient(c, c, (c * inner) / outer, c, c, c);
         g.addColorStop(0, "rgba(200,180,150,0)");
-        g.addColorStop(0.5, "rgba(200,180,150,0.22)");
+        g.addColorStop(0.5, "rgba(200,180,150,0.13)");
         g.addColorStop(1, "rgba(200,180,150,0)");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, w);

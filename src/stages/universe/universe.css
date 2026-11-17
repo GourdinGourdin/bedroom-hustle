@@ -237,3 +237,26 @@
     animation: none;
   }
 }
+
+/* A phone's small map: smaller chips, a shorter hint. */
+@media (max-width: 560px) {
+  .uni-chip {
+    gap: 4px;
+    padding: 2px 8px 3px 6px;
+    font-size: 11px;
+  }
+
+  .uni-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .uni-hint-more {
+    display: none;
+  }
+
+  .uni-anomaly-tag {
+    font-size: 11px;
+    padding: 3px 8px 4px;
+  }
+}

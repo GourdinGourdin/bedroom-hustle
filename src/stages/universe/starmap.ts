@@ -739,6 +739,15 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       return (data.fleets[i] ?? 0) > 0 ? 100 + i : i;
     }
     const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    // The anomaly's button and tag come first: no chip may cover them.
+    if (signal.up) {
+      anomaly.group.getWorldPosition(tmp);
+      tmp.project(cam);
+      const ax = ((tmp.x + 1) / 2) * box.width;
+      const ay = ((1 - tmp.y) / 2) * box.height;
+      const tag = anomalyLabel.el.querySelector<HTMLElement>(".uni-anomaly-tag")?.offsetWidth ?? 160;
+      placed.push({ x0: ax - Math.max(44, tag / 2 + 4), x1: ax + Math.max(44, tag / 2 + 4), y0: ay - 44, y1: ay + 72 });
+    }
     const shown = new Set<number>();
     for (const { c, i } of order) {
       const fleets = data.fleets[i] ?? 0;
@@ -763,7 +772,10 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       const y = ((1 - tmp.y) / 2) * box.height;
       const w = c.label.el.offsetWidth || text.length * 7 + 30;
       const h = c.label.el.offsetHeight || 24;
-      const rect = { x0: x - w / 2 - 3, x1: x + w / 2 + 3, y0: y - h - 2, y1: y + 2 };
+      // Slide a chip sideways to keep it inside the view.
+      const shift = Math.max(6 - (x - w / 2), Math.min(0, box.width - 6 - (x + w / 2)));
+      c.label.el.style.marginLeft = `${shift}px`;
+      const rect = { x0: x + shift - w / 2 - 3, x1: x + shift + w / 2 + 3, y0: y - h - 2, y1: y + 2 };
       const clash = placed.some((p) => p.x0 < rect.x1 && rect.x0 < p.x1 && p.y0 < rect.y1 && rect.y0 < p.y1);
       if (!clash) {
         placed.push(rect);
