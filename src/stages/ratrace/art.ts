@@ -119,7 +119,13 @@ export function drawPlaque(text: string, bg = "#ffffff", fg: string = BRAND.ink)
     ctx.fillStyle = fg;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${h * 0.5}px ${TEXTURE_FONT}`;
+    let size = h * 0.5;
+    ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+    // Shrink the text until it fits, rather than cutting it.
+    while (size > h * 0.2 && ctx.measureText(text).width > w * 0.9) {
+      size *= 0.92;
+      ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+    }
     ctx.fillText(fit(ctx, text, w * 0.92), w / 2, h * 0.54);
   };
 }

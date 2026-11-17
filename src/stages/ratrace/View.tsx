@@ -34,7 +34,7 @@ export function RatRaceView({ view, act, signature, triggerSignature, reducedMot
   };
   const review = signature?.kind === "review" ? signature : null;
   return (
-    <div className="stage-view" onPointerDown={() => act({ type: "tap" })}>
+    <div className="stage-view rr-view" onPointerDown={() => act({ type: "tap" })}>
       <Scene3D data={data} options={LAB_OPTIONS} setup={setupLab} reducedMotion={reducedMotion}>
         {review && <ReviewClock review={review} />}
         {review?.pending && <ReviewCard review={review} pending={review.pending} onCollect={triggerSignature} />}
@@ -73,7 +73,10 @@ function ReviewClock({ review }: { review: Review }) {
   return (
     <section className="rr-clock" aria-label="Performance review" onPointerDown={(e) => e.stopPropagation()}>
       <div className="rr-clock-head">
-        <span className="rr-clock-title">Performance review</span>
+        <span className="rr-clock-title">
+          <span className="rr-clock-word">Performance review</span>
+          <span className="rr-clock-short">Review</span>
+        </span>
         <span className="rr-clock-time" aria-label={`in ${clock(review.nextInSeconds)}`}>
           {review.pending ? "now" : `in ${clock(review.nextInSeconds)}`}
         </span>
@@ -81,21 +84,29 @@ function ReviewClock({ review }: { review: Review }) {
       <div className="rr-clock-timebar" aria-hidden="true">
         <span style={{ width: `${Math.min(100, Math.max(0, elapsed * 100))}%` }} />
       </div>
-      <div className="rr-clock-count">
-        <strong>{review.handGigs}</strong> finished by hand
-        {next && <span className="rr-clock-next"> · {next.handGigs - review.handGigs} more for “{next.name}”</span>}
+      <div className="rr-clock-row">
+        <div className="rr-track" aria-hidden="true">
+          <span className="rr-track-fill" style={{ width: `${Math.min(100, (review.handGigs / top) * 100)}%` }} />
+          {review.grades.map((grade) => (
+            <span key={grade.name} className="rr-track-mark" style={{ left: `${(grade.handGigs / top) * 100}%` }} />
+          ))}
+        </div>
+        <span className="rr-clock-count">
+          <strong>{review.handGigs}</strong> by hand
+        </span>
       </div>
-      <div className="rr-track" aria-hidden="true">
-        <span className="rr-track-fill" style={{ width: `${Math.min(100, (review.handGigs / top) * 100)}%` }} />
-        {review.grades.map((grade) => (
-          <span key={grade.name} className="rr-track-mark" style={{ left: `${(grade.handGigs / top) * 100}%` }} />
-        ))}
-      </div>
+      {next && (
+        <div className="rr-clock-next">
+          {next.handGigs - review.handGigs} more for “{next.name}”
+        </div>
+      )}
       <ol className="rr-grades">
         {review.grades.map((grade, i) => (
           <li key={grade.name} title={grade.name} className={i === reached ? "rr-grade is-reached" : "rr-grade"} data-grade={i}>
             <span className="rr-grade-name">{SHORT[i] ?? grade.name}</span>
-            <span className="rr-grade-need">{grade.handGigs}+ by hand</span>
+            <span className="rr-grade-need">
+              {grade.handGigs}+<span className="rr-grade-unit"> by hand</span>
+            </span>
             <span className="rr-grade-bonus">+{formatMoney(grade.bonus)}</span>
           </li>
         ))}

@@ -1,5 +1,10 @@
 /* The Rat Race stage: the performance review over the lab, and its labels. Uses the shell's tokens. */
 
+.ratrace-gpu-count {
+  white-space: pre-line;
+  text-align: center;
+}
+
 .ratrace-you {
   color: #1d1f40;
   background: #b6f25a;
@@ -35,6 +40,10 @@
   color: var(--text-soft);
 }
 
+.rr-clock-short {
+  display: none;
+}
+
 .rr-clock-time {
   font-size: var(--num-md);
   font-weight: 900;
@@ -43,7 +52,7 @@
 
 .rr-clock-timebar {
   height: 4px;
-  margin: 6px 0 8px;
+  margin: 6px 0 4px;
   border-radius: 999px;
   background: var(--well);
   overflow: hidden;
@@ -56,10 +65,27 @@
   transition: width 1s linear;
 }
 
+.rr-view {
+  container-type: size;
+}
+
+.rr-clock-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.rr-clock-row .rr-track {
+  flex: 1;
+  margin: 0;
+}
+
 .rr-clock-count {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-soft);
+  white-space: nowrap;
 }
 
 .rr-clock-count strong {
@@ -68,6 +94,9 @@
 }
 
 .rr-clock-next {
+  margin-bottom: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
   color: var(--text-dim);
 }
 
@@ -133,8 +162,8 @@
   color: var(--text);
 }
 
-/* Phones: a slimmer card that keeps the grades on one row each. */
-@media (max-width: 700px) {
+/* A narrow view (a phone, or a small window): a slimmer countdown. */
+@container (max-width: 560px) {
   .rr-clock {
     bottom: 8px;
     left: 8px;
@@ -157,6 +186,7 @@
 
 .rr-card-backdrop {
   position: absolute;
+  z-index: 2;
   inset: 0;
   display: grid;
   place-items: center;
@@ -267,3 +297,65 @@
     transition: none;
   }
 }
+
+/* A small view (a phone): the countdown keeps the time, the count and what each grade needs, in three lines. */
+@container ((max-width: 560px) and (max-height: 420px)) or (max-height: 330px) {
+  /* Over the top of the left wall, where it hides no desk. */
+  .rr-clock {
+    top: 8px;
+    bottom: auto;
+    left: 8px;
+    width: min(196px, calc(100% - 16px));
+    padding: 6px 9px 7px;
+    border-radius: var(--r-md);
+  }
+  .rr-clock-title {
+    font-size: var(--text-xs);
+  }
+  .rr-clock-word {
+    display: none;
+  }
+  .rr-clock-short {
+    display: inline;
+  }
+  .rr-clock-timebar,
+  .rr-clock-next,
+  .rr-grade-bonus {
+    display: none;
+  }
+  .rr-clock-row {
+    margin: 3px 0 3px;
+  }
+  .rr-clock-count {
+    font-size: var(--text-xs);
+  }
+  .rr-grades {
+    gap: 2px;
+  }
+  .rr-grade-unit {
+    display: none;
+  }
+  .rr-card {
+    gap: 3px;
+    padding: 12px 14px 12px;
+  }
+  .rr-card-grade {
+    font-size: var(--text-lg);
+  }
+  .rr-card-quip {
+    display: none;
+  }
+  .rr-card-bonus {
+    margin-top: 2px;
+    font-size: var(--num-lg);
+  }
+  .rr-grade {
+    flex-direction: column;
+    gap: 0;
+    padding: 1px 4px;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+}
+

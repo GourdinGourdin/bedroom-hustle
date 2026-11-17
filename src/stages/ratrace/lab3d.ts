@@ -103,7 +103,8 @@ export function setupLab(host: SceneHost): SceneUpdate<LabData> {
   const seats = new Rebuildable(host);
   const gpus = new Rebuildable(host, racks.builder);
   const counter = host.label("scene3d-label ratrace-gpu-count");
-  counter.at(RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap)) / 2, RACKS.depth / 2, RACKS.h + 1.6);
+  // Above the racks and the queue screen, so it hides neither.
+  counter.at(RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap)) / 2, QUEUE.v, QUEUE.z0 + QUEUE.h + 1.4);
   counter.show(false);
   const you = host.label("scene3d-label ratrace-you");
   you.show(false);
@@ -115,7 +116,7 @@ export function setupLab(host: SceneHost): SceneUpdate<LabData> {
     if (gpus.update(data.gpus.join(","), (gb, onFrame) => buildGpus(gb, data.gpus, racks, onFrame))) {
       const hidden = hiddenCount(data.gpus, GPU_CAP);
       const total = data.gpus.reduce((a, n) => a + n, 0);
-      counter.el.textContent = `+${hidden} more · ${total} GPUs`;
+      counter.el.textContent = `${total} GPUs\n+${hidden} not shown`;
       counter.show(hidden > 0);
     }
     seats.frame(f);
@@ -242,7 +243,7 @@ function buildProps(b: Builder) {
 
   // Plants on the floor and a sofa by the windows.
   b.place(plant(BRAND.indigo).group, 3, 40.5);
-  b.place(plant().group, 72, 58);
+  b.place(plant().group, 72, 21);
   b.place(plant(COLORS.dark).group, 48.5, 3);
   // A fire extinguisher and a "the AI is not on fire" sign.
   b.cyl(73, 12, 0, 0.7, 4, mat(COLORS.red, { rough: 0.4 }), 16);
@@ -306,8 +307,10 @@ function buildGpus(into: Builder, counts: readonly number[], racks: Racks, onFra
     into.box(x0 + uw - 0.55, front + 0.05, c.z + uh / 2 - 0.12, 0.26, 0.08, 0.26, leds[gig % leds.length]!, 0.04).castShadow = false;
   });
   if (slots.length === 0) {
-    const c = racks.slot(2);
-    into.pic("L", c.u - 1.6, RACKS.depth - 0.2, c.z + 3.4, 3.2, 2.6, printed(canvasTexture(256, 208, drawNote("GPU request", "pending…"))));
+    // A note across the middle rack (the racks' builder is in room units).
+    const mid = RACKS.u0 + 1.5 * (RACKS.w + RACKS.gap) - RACKS.gap / 2;
+    const note = into.pic("L", mid - 2.4, RACKS.depth + 0.1, 12, 4.8, 3.6, printed(canvasTexture(320, 240, drawNote("GPU request", "pending…"))));
+    note.rotation.z = 0.05;
   }
   // LEDs flicker as if busy.
   onFrame(({ t, reducedMotion }) => {
@@ -341,15 +344,36 @@ function buildSeats(b: Builder, own: Set<string>, onFrame: (fn: Ticker) => void,
       s.place(chair(false, "#7a8194").group, 0, seat.d + CHAIR_BACK, 0, Math.PI - 0.5);
       tag(s, seat, "HOT DESK", "#ffe27a");
     } else if (i === 1 && mine < 1) {
+      // Waiting for him: a switched-off screen, an empty chair and a note.
+      const off = monitor({ width: 6.4, height: 3.9, lift: 1.6, px: 64, glowColor: null });
+      off.screen.draw((ctx, w, h) => {
+        ctx.fillStyle = "#1a1d2a";
+        ctx.fillRect(0, 0, w, h);
+      });
+      s.place(off.group, 0, 1.4, 7.6);
       s.place(chair().group, 0, seat.d + CHAIR_BACK, 0, Math.PI);
-      const note = s.pic("L", -1.5, seat.d + 0.05, 7.3, 3, 2.2, printed(canvasTexture(256, 188, drawNote("RESERVED", "for a Senior"))));
-      note.rotation.z = -0.05;
+      tag(s, seat, "RESERVED", "#ffe27a");
     } else if (i === 4) {
       colleague(s, seat.d, 9, 2, onFrame, false);
       const title = mine === 4 ? "" : "VP of Safety-ish";
       if (title) doorPlate(b, title);
     } else {
       colleague(s, seat.d, 20 + i, i, onFrame);
+    }
+    if (i === 3) {
+      // The corner gets a rug: it is a place, not just a desk.
+      const rug = canvasTexture(512, 512, (ctx, w) => {
+        ctx.fillStyle = "#5b5bd6";
+        ctx.beginPath();
+        ctx.arc(w / 2, w / 2, w * 0.49, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = BRAND.lime;
+        ctx.lineWidth = w * 0.025;
+        ctx.beginPath();
+        ctx.arc(w / 2, w / 2, w * 0.42, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      s.pic("T", -7, seat.d + CHAIR_BACK - 7, 0.04, 14, 14, printed(rug, true)).receiveShadow = true;
     }
     if (i === 3 && i !== mine) s.place(plant("#5f6b85").group, -seat.w / 2 - 3, 3);
     if (i === 3 && i === mine) s.place(plant(BRAND.indigo).group, -seat.w / 2 - 3, 3);
