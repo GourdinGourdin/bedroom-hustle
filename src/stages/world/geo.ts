@@ -442,7 +442,7 @@ export function marketAt(lon: number, lat: number): number {
 /** Where the purchases stand. */
 export const PLACES = {
   datacentre: [-19.5, 64.6] as LonLat,
-  reactor: [134, -23] as LonLat,
+  reactor: [124, -26] as LonLat,
   hq: [-122.1, 37.4] as LonLat,
   campus: [-97.7, 30.3] as LonLat,
   yacht: [70, -18] as LonLat,

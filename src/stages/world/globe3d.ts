@@ -40,10 +40,12 @@ const TURN_SECONDS = 90;
 /** Offices drawn per market; past this the towers grow taller instead. */
 const TOWER_SLOTS = 12;
 const DEG = Math.PI / 180;
+/** How far below the middle a headline's market sits once the globe faces it, in degrees. */
+const HEADLINE_DROP = 16;
 
 const B = R + 1.2;
 export const GLOBE_OPTIONS: SceneHostOptions = {
-  camera: { bounds: { min: [-B, -B, -B], max: [B, B, B] }, elevation: ELEVATION, azimuth: 90, padding: 0.01, sway: 0.6 },
+  camera: { bounds: { min: [-B, -2, -B], max: [B, 2, B] }, elevation: ELEVATION, azimuth: 90, padding: 0.01, sway: 0.6 },
   lights: { keyFrom: [-22, 26, 16], fillFrom: [26, 12, 4], keyIntensity: 2.3, fillIntensity: 0.55, sky: "#dfe9ff", ground: "#2c3550", hemi: 1.1 },
   background: "#0f1322",
   exposure: 1.15,
@@ -110,7 +112,7 @@ function heightAt(lon: number, lat: number, land: boolean): number {
   if (!land) return R * 0.988;
   if (isAntarctica(lon, lat)) return R * (1.012 + 0.004 * hash(lon, lat));
   const m = mountain(lon, lat);
-  return R * (1.007 + 0.003 * hash(lon * 3.1, lat * 1.7) + 0.024 * m);
+  return R * (1.007 + 0.003 * hash(lon * 3.1, lat * 1.7) + 0.015 * m);
 }
 
 function biome(lon: number, lat: number, m: number): THREE.Color {
@@ -539,7 +541,8 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   // Market chips, pinned above each hub and shown on the side facing the camera.
   const anchors = MARKETS.map((m) => {
     const o = new THREE.Object3D();
-    o.position.copy(dir(...m.hub).multiplyScalar(R * 1.06));
+    // Just north of the hub, so the chip clears the progress ring.
+    o.position.copy(dir(m.hub[0], m.hub[1] + 7.5).multiplyScalar(R * 1.04));
     spinB.group.add(o);
     return o;
   });
@@ -584,10 +587,10 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     const dx = (e.clientX - last.x) * k;
     const dy = (e.clientY - last.y) * k;
     const now = performance.now();
-    const dt = Math.max(1, now - last.time) / 1000;
+    const dt = Math.max(16, now - last.time) / 1000;
     state.spin += dx;
     state.tilt = Math.max(-35 * DEG, Math.min(50 * DEG, state.tilt + dy));
-    state.velocity = state.velocity * 0.5 + (dx / dt) * 0.5;
+    state.velocity = Math.max(-4, Math.min(4, state.velocity * 0.5 + (dx / dt) * 0.5));
     if (dx !== 0 || dy !== 0) {
       state.lastDrag = state.t;
       state.faceHeld = false;
@@ -595,6 +598,8 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     last = { x: e.clientX, y: e.clientY, time: now };
   });
   const release = () => {
+    // A press held still before letting go does not fling the globe.
+    if (last && performance.now() - last.time > 80) state.velocity = 0;
     state.dragging = false;
     last = null;
     canvas.style.cursor = "grab";
@@ -669,7 +674,8 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
       let d = (target - state.spin) % (Math.PI * 2);
       if (d > Math.PI) d -= Math.PI * 2;
       if (d < -Math.PI) d += Math.PI * 2;
-      const tiltTarget = Math.max(-30 * DEG, Math.min(40 * DEG, (MARKETS[state.face]!.hub[1] - ELEVATION) * DEG));
+      // A little below the middle, so the news banner over the view does not cover it.
+      const tiltTarget = Math.max(-30 * DEG, Math.min(50 * DEG, (MARKETS[state.face]!.hub[1] - ELEVATION + HEADLINE_DROP) * DEG));
       const k = f.reducedMotion ? 1 : 1 - Math.exp(-dt * 2.2);
       state.spin += d * k;
       state.tilt += (tiltTarget - state.tilt) * k;
