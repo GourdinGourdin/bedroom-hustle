@@ -60,7 +60,11 @@ const second: StageBalance = {
   ],
 };
 
-const balance: GameBalance = { offlineCapSeconds: 100, stages: [first, second] };
+const balance: GameBalance = {
+  offlineCapSeconds: 100,
+  milestones: { counts: [10, 25, 50, 100], speedMultiplier: 2 },
+  stages: [first, second],
+};
 
 const started = () => applyAction(balance, createGame(), { type: "startGig", gigId: "post" });
 
@@ -122,6 +126,7 @@ describe("reading the game", () => {
       canBuyAgent: false,
       agentProgress: 0,
       agentIncomePerSecond: 0,
+      milestone: { reached: 0, previous: 0, next: 10, progress: 0, speedMultiplier: 1, nextSpeedMultiplier: 2 },
     });
   });
 
@@ -254,6 +259,12 @@ describe("one gig at a time", () => {
 describe("saving and loading", () => {
   it("discards a version-one save for a new game", () => {
     const oldSave = { version: 1, state: { money: 42, currentGig: null, unlockedGigIds: ["logo"] } };
+    expect(loadGame(balance, JSON.stringify(oldSave))).toEqual(createGame());
+  });
+
+  it("discards a save from the four-stage version (version three) for a new game", () => {
+    const save = JSON.parse(saveGame(advance(balance, started(), 14)));
+    const oldSave = { version: 3, state: { ...save.state, money: 500 } };
     expect(loadGame(balance, JSON.stringify(oldSave))).toEqual(createGame());
   });
 
@@ -1107,5 +1118,203 @@ describe("The spam pop-up", () => {
     expect(loadGame(balance, saveGame(shown(holding(10)))).spamPopupSeen).toBe(true);
     const { spamPopupSeen: _, ...older } = holding(10);
     expect(loadGame(balance, JSON.stringify({ version: 2, state: older })).spamPopupSeen).toBe(false);
+  });
+});
+
+/** A game holding `money` on the first stage with `count` automation of the "post" gig already owned. */
+const withPostAgents = (count: number, money = 0): GameState => ({
+  ...createGame(),
+  money,
+  stage: { ...createGame().stage, agents: [{ gigId: "post", count, elapsedSeconds: 0 }] },
+});
+
+describe("milestones", () => {
+  it("double a gig's speed once 10 of its automation are owned", () => {
+    // 9 agents of the 10-second post: one round in 10 seconds pays 9 x 5.
+    expect(readGame(balance, advance(balance, withPostAgents(9), 10)).money).toBe(45);
+    // The tenth agent halves the duration: two rounds in 10 seconds pay 2 x 10 x 5.
+    expect(readGame(balance, advance(balance, withPostAgents(10), 10)).money).toBe(100);
+  });
+
+  it("double it again at 25, 50 and 100", () => {
+    const duration = (count: number) => readGame(balance, withPostAgents(count)).gigs[0]?.durationSeconds;
+    expect([duration(0), duration(10), duration(24), duration(25), duration(50), duration(100), duration(500)]).toEqual([
+      10, 5, 5, 2.5, 1.25, 0.625, 0.625,
+    ]);
+  });
+
+  it("speed up the gig worked by hand too", () => {
+    let game = applyAction(balance, withPostAgents(10), { type: "startGig", gigId: "post" });
+    game = advance(balance, game, 5);
+    // 10 agents x 5 plus one hand completion of 5.
+    expect(readGame(balance, game).money).toBe(55);
+    expect(readGame(balance, game).stats.handGigsCompleted).toBe(1);
+  });
+
+  it("count each gig's automation on its own", () => {
+    const game: GameState = {
+      ...withPostAgents(10),
+      stage: { ...withPostAgents(10).stage, unlockedGigIds: ["logo"] },
+    };
+    const gigs = readGame(balance, game).gigs;
+    expect(gigs.map((gig) => gig.durationSeconds)).toEqual([5, 20, 40]);
+  });
+
+  it("stack with equipment speed", () => {
+    const game: GameState = { ...withPostAgents(10), stage: { ...withPostAgents(10).stage, equipmentIds: ["mouse"] } };
+    expect(readGame(balance, game).gigs[0]?.durationSeconds).toBe(2.5);
+  });
+
+  it("are counted in income per second", () => {
+    // 10 agents x 5 money every 5 seconds.
+    const view = readGame(balance, withPostAgents(10));
+    expect(view.incomePerSecond).toBe(10);
+    expect(view.gigs[0]?.agentIncomePerSecond).toBe(10);
+  });
+
+  it("take effect the moment the automation that reaches them is bought", () => {
+    let game = applyAction(balance, withPostAgents(9, 1_000_000), { type: "buyAgent", gigId: "post" });
+    game = { ...game, money: 0 };
+    expect(readGame(balance, advance(balance, game, 5)).money).toBe(50);
+  });
+
+  it("show the next milestone and the progress to it", () => {
+    const milestone = (count: number) => readGame(balance, withPostAgents(count)).gigs[0]?.milestone;
+    expect(milestone(0)).toEqual({ reached: 0, previous: 0, next: 10, progress: 0, speedMultiplier: 1, nextSpeedMultiplier: 2 });
+    expect(milestone(5)).toEqual({ reached: 0, previous: 0, next: 10, progress: 0.5, speedMultiplier: 1, nextSpeedMultiplier: 2 });
+    expect(milestone(10)).toEqual({ reached: 1, previous: 10, next: 25, progress: 0, speedMultiplier: 2, nextSpeedMultiplier: 4 });
+    expect(milestone(40)).toEqual({ reached: 2, previous: 25, next: 50, progress: 0.6, speedMultiplier: 4, nextSpeedMultiplier: 8 });
+    expect(milestone(120)).toEqual({ reached: 4, previous: 100, next: null, progress: 1, speedMultiplier: 16, nextSpeedMultiplier: null });
+  });
+
+  it("follow the thresholds and multiplier of the balance table", () => {
+    const tripling: GameBalance = { ...balance, milestones: { counts: [2], speedMultiplier: 3 } };
+    const view = readGame(tripling, withPostAgents(2));
+    expect(view.gigs[0]?.durationSeconds).toBeCloseTo(10 / 3);
+    expect(view.gigs[0]?.milestone).toMatchObject({ reached: 1, next: null, speedMultiplier: 3 });
+  });
+
+  it("work in every stage", () => {
+    const game: GameState = {
+      ...onSecondStage(),
+      stage: { ...onSecondStage().stage, agents: [{ gigId: "deal", count: 10, elapsedSeconds: 0 }] },
+    };
+    expect(readGame(balance, game).gigs[0]?.durationSeconds).toBe(2.5);
+  });
+
+  it("pay while the player is away too", () => {
+    expect(readGame(balance, advanceAway(balance, withPostAgents(10), 10)).money).toBe(100);
+  });
+});
+
+describe("a stage with seven gigs", () => {
+  const sevenGigs: StageBalance = {
+    ...second,
+    id: "seven",
+    gigs: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      id: `g${n}`,
+      name: `Test gig ${n}`,
+      unlockPrice: n === 1 ? 0 : n * 100,
+      durationSeconds: n * 10,
+      payout: n * 100,
+      agentBaseCost: n * 100,
+    })),
+    skills: [{ id: "all", name: "Test all", baseCost: 100, costGrowth: 2, payoutBoostPerLevel: 1, affects: ["g6", "g7"] }],
+  };
+  const seven: GameBalance = { ...balance, stages: [sevenGigs] };
+
+  it("lists, unlocks, works and automates its seventh gig", () => {
+    let game: GameState = { ...createGame(), money: 2000 };
+    expect(readGame(seven, game).gigs).toHaveLength(7);
+    game = applyAction(seven, game, { type: "unlockGig", gigId: "g7" });
+    game = applyAction(seven, game, { type: "buyAgent", gigId: "g7" });
+    game = applyAction(seven, game, { type: "levelSkill", skillId: "all" });
+    game = applyAction(seven, game, { type: "startGig", gigId: "g7" });
+    // Unlock 700, automation 700, skill 100: 500 left. One round of 70 seconds pays 2 x 1400.
+    game = advance(seven, game, 70);
+    const view = readGame(seven, game);
+    expect(view.gigs[6]).toMatchObject({ unlocked: true, agentCount: 1, working: true, payout: 1400 });
+    expect(view.money).toBe(500 + 2 * 1400);
+  });
+});
+
+/** A finished run: both stages' goals bought, end screen showing. */
+const finishedRun = (): GameState => {
+  let game: GameState = { ...onSecondStage(), money: 2000 };
+  game = applyAction(balance, game, { type: "buyLifestyle", itemId: "round" });
+  return applyAction(balance, game, { type: "buyLifestyle", itemId: "ipo" });
+};
+
+describe("runs", () => {
+  it("start at zero runs finished", () => {
+    expect(readGame(balance, createGame()).runsCompleted).toBe(0);
+  });
+
+  it("show the end screen once when the last stage's goal is bought", () => {
+    const game = finishedRun();
+    expect(readGame(balance, game).showEndScreen).toBe(true);
+    const dismissed = applyAction(balance, game, { type: "dismissEndScreen" });
+    expect(readGame(balance, dismissed).showEndScreen).toBe(false);
+    expect(readGame(balance, advance(balance, dismissed, 60)).showEndScreen).toBe(false);
+  });
+
+  it("start again from nothing when the player runs the simulation again, counting the run", () => {
+    let game = applyAction(balance, finishedRun(), { type: "runAgain", seed: 7 });
+    const view = readGame(balance, game);
+    expect(view.runsCompleted).toBe(1);
+    expect(view.stage.index).toBe(0);
+    expect(view.money).toBe(0);
+    expect(view.gameComplete).toBe(false);
+    expect(view.showEndScreen).toBe(false);
+    expect(view.stats).toMatchObject({ playedSeconds: 0, moneyEarned: 0, gigsCompleted: 0, stagesCompleted: 0 });
+    expect(game).toEqual({ ...createGame(7), runsCompleted: 1 });
+    game = applyAction(balance, finishedRunFrom(game), { type: "runAgain", seed: 8 });
+    expect(readGame(balance, game).runsCompleted).toBe(2);
+  });
+
+  it("can run the simulation again after the end screen was dismissed", () => {
+    const dismissed = applyAction(balance, finishedRun(), { type: "dismissEndScreen" });
+    expect(readGame(balance, applyAction(balance, dismissed, { type: "runAgain", seed: 1 })).runsCompleted).toBe(1);
+  });
+
+  it("cannot be started again before the run is finished", () => {
+    const game = { ...onSecondStage(), money: 50 };
+    expect(applyAction(balance, game, { type: "runAgain", seed: 1 })).toBe(game);
+  });
+
+  it("keep the run counter across a save", () => {
+    const game = applyAction(balance, finishedRun(), { type: "runAgain", seed: 7 });
+    expect(readGame(balance, loadGame(balance, saveGame(game))).runsCompleted).toBe(1);
+  });
+});
+
+/** Plays an existing game to the end of its run, keeping its run counter. */
+function finishedRunFrom(game: GameState): GameState {
+  return { ...finishedRun(), runsCompleted: game.runsCompleted, seed: game.seed };
+}
+
+describe("the seed", () => {
+  it("is the one supplied when the game is created", () => {
+    expect(createGame(1234).seed).toBe(1234);
+    expect(createGame().seed).toBe(0);
+  });
+
+  it("is kept across a save", () => {
+    expect(loadGame(balance, saveGame(createGame(99))).seed).toBe(99);
+  });
+
+  it("starts a fresh game with the seed given when the save is unusable", () => {
+    expect(loadGame(balance, null, 5)).toEqual(createGame(5));
+  });
+
+  it("gives the same state for the same seed and actions", () => {
+    const play = (seed: number) => {
+      let game = applyAction(balance, { ...createGame(seed), money: 100 }, { type: "buyAgent", gigId: "post" });
+      game = applyAction(balance, game, { type: "startGig", gigId: "post" });
+      game = advance(balance, game, 33);
+      game = applyAction(balance, game, { type: "tap" });
+      return advanceAway(balance, game, 40);
+    };
+    expect(play(42)).toEqual(play(42));
   });
 });

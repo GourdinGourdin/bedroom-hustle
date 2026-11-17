@@ -7,10 +7,21 @@ import { formatIncome, formatMoney } from "./formatMoney";
 import { Button, ProgressBar } from "./kit";
 
 /**
- * The HUD: the stage, money with income per second, and the stage goal with
- * how close the player is to affording it. Always on screen.
+ * The HUD: the stage (and the runs finished, once there is one), money with
+ * income per second, and the stage goal with how close the player is to
+ * affording it. Always on screen.
  */
-export function TopBar({ view, stage, onReset }: { view: GameView; stage: StageDefinition; onReset: () => void }) {
+export function TopBar({
+  view,
+  stage,
+  onReset,
+  onRunAgain,
+}: {
+  view: GameView;
+  stage: StageDefinition;
+  onReset: () => void;
+  onRunAgain: () => void;
+}) {
   const stages = allStages();
   const { goal } = view;
   return (
@@ -22,6 +33,12 @@ export function TopBar({ view, stage, onReset }: { view: GameView; stage: StageD
         <span className="hud-stage-text">
           <span className="hud-caption">
             Stage {view.stage.index + 1}/{view.stage.count}
+            {view.runsCompleted > 0 && (
+              <span className="hud-runs" title="Runs finished">
+                {" "}
+                · {view.runsCompleted} {view.runsCompleted === 1 ? "run" : "runs"} done
+              </span>
+            )}
           </span>
           <strong className="hud-stage-name">{view.stage.name}</strong>
           <span className="hud-pips" aria-hidden="true">
@@ -60,7 +77,7 @@ export function TopBar({ view, stage, onReset }: { view: GameView; stage: StageD
         </span>
       </div>
 
-      <GameMenu onReset={onReset} />
+      <GameMenu onReset={onReset} onRunAgain={view.gameComplete ? onRunAgain : undefined} />
     </header>
   );
 }
@@ -89,8 +106,11 @@ function MoneyCounter({ amount }: { amount: number }) {
   );
 }
 
-/** A small menu in the top bar: for now, wiping the save. */
-function GameMenu({ onReset }: { onReset: () => void }) {
+/**
+ * A small menu in the top bar: wiping the save and, once the run is
+ * complete and its end screen dismissed, starting the next run.
+ */
+function GameMenu({ onReset, onRunAgain }: { onReset: () => void; onRunAgain?: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const close = () => {
@@ -109,6 +129,18 @@ function GameMenu({ onReset }: { onReset: () => void }) {
           {!confirming ? (
             <>
               <p className="hud-menu-note">Your game saves itself in this browser.</p>
+              {onRunAgain && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    close();
+                    onRunAgain();
+                  }}
+                >
+                  Run the simulation again
+                </Button>
+              )}
               <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
                 Reset my save
               </Button>

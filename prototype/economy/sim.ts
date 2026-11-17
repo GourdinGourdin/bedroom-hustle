@@ -19,6 +19,7 @@
 
 import { advance, applyAction, createGame, readGame } from "../../src/rules/rules.ts";
 import type { Action, GameBalance, GameState, StageBalance } from "../../src/rules/rules.ts";
+import { gameBalance } from "../../src/stages/gameBalance.ts";
 
 export interface Player {
   /** Taps a second on the gig worked by hand. */
@@ -87,7 +88,7 @@ interface Option {
 
 /** Money per second: automation plus the best open gig worked by hand at the player's tap rate. */
 export function incomeOf(stage: StageBalance, s: GameState, player: Player = KEEN): number {
-  const v = readGame({ offlineCapSeconds: 0, stages: [stage] }, s);
+  const v = readGame({ offlineCapSeconds: 0, milestones: gameBalance.milestones, stages: [stage] }, s);
   let hand = 0;
   for (const g of v.gigs) {
     if (g.unlocked) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
@@ -97,7 +98,7 @@ export function incomeOf(stage: StageBalance, s: GameState, player: Player = KEE
 
 /** What some actions would cost, and the state after them (money unchanged), whatever money is held. */
 export function trialOf(stage: StageBalance, s: GameState, actions: Action[]): { cost: number; after: GameState } {
-  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  const b: GameBalance = { offlineCapSeconds: 0, milestones: gameBalance.milestones, stages: [stage] };
   let st: GameState = { ...s, money: 1e300 };
   for (const a of actions) st = applyAction(b, st, a);
   return { cost: priceOf(stage, s, actions), after: { ...st, money: s.money } };
@@ -105,7 +106,7 @@ export function trialOf(stage: StageBalance, s: GameState, actions: Action[]): {
 
 /** The total price of some actions bought in order from this state. */
 function priceOf(stage: StageBalance, s: GameState, actions: Action[]): number {
-  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  const b: GameBalance = { offlineCapSeconds: 0, milestones: gameBalance.milestones, stages: [stage] };
   let st = s;
   let total = 0;
   for (const a of actions) {
@@ -138,7 +139,7 @@ function spent(b: GameBalance, before: GameState, a: Action, after: GameState): 
 }
 
 export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop = {}): StageRun {
-  const b: GameBalance = { offlineCapSeconds: 0, stages: [stage] };
+  const b: GameBalance = { offlineCapSeconds: 0, milestones: gameBalance.milestones, stages: [stage] };
   const labels = stage.labels;
   const income = (s: GameState) => incomeOf(stage, s, player);
   const trial = (s: GameState, actions: Action[]) => trialOf(stage, s, actions);

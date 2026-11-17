@@ -48,6 +48,6 @@ export const balance: StageBalance = {
     { id: "coffee", name: "Espresso machine (business expense)", price: 200_000 },
     { id: "standing-desk", name: "Standing desk (used sitting)", price: 1_200_000 },
     { id: "plant", name: "Plant that is still alive", price: 11_000_000 },
-    { id: "office", name: "Rent an office", price: 110_000_000 },
+    { id: "office", name: "Accept the lab's offer", price: 110_000_000 },
   ],
 };

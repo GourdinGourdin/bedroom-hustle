@@ -232,7 +232,24 @@ function AutomationItem({ gig, stage, view, act }: { gig: GigView; stage: StageD
       }
     >
       {gig.agentCount > 0 && <ProgressBar value={gig.agentProgress} size="sm" tone="blue" label={`${gig.name} ${labels.automation} progress`} />}
+      {gig.unlocked && <MilestoneLine gig={gig} />}
     </Item>
+  );
+}
+
+/** The next milestone of a gig's automation and the progress to it. */
+function MilestoneLine({ gig }: { gig: GigView }) {
+  const { milestone } = gig;
+  if (milestone.next === null) {
+    return <span className="item-meta">All milestones reached · ×{milestone.speedMultiplier} speed</span>;
+  }
+  return (
+    <>
+      <span className="item-meta">
+        Next milestone: {gig.agentCount}/{milestone.next} → ×{milestone.nextSpeedMultiplier} speed
+      </span>
+      <ProgressBar value={milestone.progress} size="sm" tone="gold" label={`${gig.name} progress to the next milestone`} />
+    </>
   );
 }
 
@@ -318,7 +335,7 @@ function LifestyleTab({ view, stage, act }: TabProps) {
 function LifestyleItem({ item, stage, view, act }: { item: LifestyleView; stage: StageDefinition; view: GameView; act: (action: Action) => void }) {
   const highlight = useJustBecameTrue(item.canBuy);
   const state = item.owned ? "owned" : item.goal ? "goal" : item.next ? "open" : "locked";
-  const goalNote = view.stage.last ? "The final goal. Ends the game." : "The stage goal: moves you to the next stage.";
+  const goalNote = view.stage.last ? "The final goal. Completes the run." : "The stage goal: moves you to the next stage.";
   return (
     <Item
       icon={item.goal ? (stage.icons[item.id] ?? GOAL_ICON) : itemIcon(stage, "lifestyle", item.id)}

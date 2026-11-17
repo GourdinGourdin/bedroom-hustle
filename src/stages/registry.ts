@@ -2,14 +2,16 @@ import { EQUIPMENT_ICON, GIG_ICON, LIFESTYLE_ICON, SKILL_ICON } from "../art";
 import type { PixelSprite } from "../art";
 import { gameBalance } from "./gameBalance";
 import { officeStage } from "./office";
+import { ratraceStage } from "./ratrace";
 import { roomStage } from "./room";
 import { screenStage } from "./screen";
 import type { StageDefinition } from "./types";
+import { universeStage } from "./universe";
 import { worldStage } from "./world";
 
 /** Every stage, by id. Each one lives in its own folder under `src/stages/`. */
 const STAGES: Record<string, StageDefinition> = Object.fromEntries(
-  [screenStage, roomStage, officeStage, worldStage].map((stage) => [stage.id, stage]),
+  [screenStage, roomStage, ratraceStage, officeStage, worldStage, universeStage].map((stage) => [stage.id, stage]),
 );
 
 // The registry and the game balance must list the same stages.

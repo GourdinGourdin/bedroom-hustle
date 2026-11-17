@@ -2,14 +2,29 @@ import { describe, expect, it } from "vitest";
 import * as sharedIcons from "../art/icons";
 import type { PixelSprite } from "../art/sprite";
 import { gameBalance } from "./gameBalance";
+import { allStages } from "./registry";
 import { emblem as officeEmblem, icons as officeIcons } from "./office/icons";
 import { emblem as roomEmblem, icons as roomIcons } from "./room/icons";
 import { claudeAppIcon, emblem as screenEmblem, icons as screenIcons } from "./screen/icons";
 import { emblem as worldEmblem, icons as worldIcons } from "./world/icons";
 
 describe("the game balance", () => {
-  it("plays Screen, Room, Office and World in that order", () => {
-    expect(gameBalance.stages.map((stage) => stage.id)).toEqual(["screen", "room", "office", "world"]);
+  it("plays Screen, Room, Rat Race, Office, World and Universe in that order", () => {
+    expect(gameBalance.stages.map((stage) => stage.name)).toEqual(["Screen", "Room", "Rat Race", "Office", "World", "Universe"]);
+  });
+
+  it("has a stage definition registered for every stage, in the same order", () => {
+    expect(allStages().map((stage) => stage.id)).toEqual(gameBalance.stages.map((stage) => stage.id));
+    for (const stage of allStages()) expect(stage.balance).toBe(gameBalance.stages.find((s) => s.id === stage.id));
+  });
+
+  it("doubles a gig's speed at 10, 25, 50 and 100 of its automation", () => {
+    expect(gameBalance.milestones).toEqual({ counts: [10, 25, 50, 100], speedMultiplier: 2 });
+  });
+
+  it("calls the Rat Race's automation GPUs and the Universe's Fleets", () => {
+    const automation = Object.fromEntries(gameBalance.stages.map((stage) => [stage.id, stage.labels.automation]));
+    expect(automation).toMatchObject({ ratrace: "GPUs", universe: "Fleets" });
   });
 
   it("caps offline earnings at two hours", () => {
@@ -17,8 +32,9 @@ describe("the game balance", () => {
   });
 
   describe.each(gameBalance.stages.map((stage) => [stage.id, stage] as const))("the %s stage", (_id, stage) => {
-    it("has five gigs, each slower and better paid than the one before, the first one free", () => {
-      expect(stage.gigs).toHaveLength(5);
+    it("has five to seven gigs, each slower and better paid than the one before, the first one free", () => {
+      expect(stage.gigs.length).toBeGreaterThanOrEqual(5);
+      expect(stage.gigs.length).toBeLessThanOrEqual(7);
       expect(stage.gigs[0]?.unlockPrice).toBe(0);
       stage.gigs.slice(1).forEach((gig, i) => {
         const previous = stage.gigs[i]!;
@@ -60,9 +76,16 @@ describe("the game balance", () => {
     });
   });
 
-  it("ends the Screen, Room and Office stages with the goals the spec names", () => {
+  it("ends every stage with the goal the spec names", () => {
     const goals = gameBalance.stages.map((stage) => stage.lifestyle.at(-1)?.name);
-    expect(goals.slice(0, 3)).toEqual(["Set up a real desk", "Rent an office", "IPO"]);
+    expect(goals).toEqual([
+      "Set up a real desk",
+      "Accept the lab's offer",
+      "Quit and found your startup",
+      "IPO",
+      "Too big to regulate",
+      "Simulate a guy learning AI in his bedroom",
+    ]);
   });
 });
 
@@ -88,7 +111,8 @@ describe("pixel art", () => {
   it("only has icons for items its stage has", () => {
     for (const stage of gameBalance.stages) {
       const ids = new Set([...stage.gigs, ...stage.skills, ...stage.equipment, ...stage.lifestyle].map((item) => item.id));
-      for (const id of Object.keys(stageIconSets[stage.id as keyof typeof stageIconSets])) expect(ids).toContain(id);
+      const set: Record<string, PixelSprite> = stageIconSets[stage.id as keyof typeof stageIconSets] ?? {};
+      for (const id of Object.keys(set)) expect(ids).toContain(id);
     }
   });
 });

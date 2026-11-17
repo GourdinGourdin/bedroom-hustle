@@ -111,17 +111,24 @@ export function StageTransition({
   );
 }
 
-/** Shown once, when the last stage's goal is bought. Dismissing it keeps everything. */
-export function EndScreen({ view, onDismiss }: { view: GameView; onDismiss: () => void }) {
+/**
+ * Shown once, when the last stage's goal is bought: the run's stats. Running
+ * the simulation again starts a new run from nothing (only the run counter
+ * is kept); dismissing it keeps everything and stays on the last stage.
+ */
+export function EndScreen({ view, onDismiss, onRunAgain }: { view: GameView; onDismiss: () => void; onRunAgain: () => void }) {
   const { stats } = view;
   return (
     <div className="modal-backdrop">
       <div className="frame frame-gold modal end" role="dialog" aria-modal="true" aria-labelledby="end-title">
-        <p className="transition-kicker">The end (for now)</p>
+        <p className="transition-kicker">Run {view.runsCompleted + 1} complete</p>
         <h2 id="end-title" className="modal-title">
           {view.goal.name}
         </h2>
-        <p className="modal-text">From a laptop on the bed to a company on every map. Not bad for someone who asked an AI to do it.</p>
+        <p className="modal-text">
+          From a laptop on the bed to colonies around other stars, and now a simulation of a guy learning AI in his bedroom.
+          Wait.
+        </p>
         <dl className="stats">
           <Stat label="Time played" value={formatPlayTime(stats.playedSeconds)} />
           <Stat label="Money earned" value={formatMoney(stats.moneyEarned)} />
@@ -129,8 +136,11 @@ export function EndScreen({ view, onDismiss }: { view: GameView; onDismiss: () =
           <Stat label="Stages finished" value={`${stats.stagesCompleted}/${view.stage.count}`} />
           <Stat label="Casino net" value={formatSignedMoney(stats.casinoNet)} />
         </dl>
-        <Button variant="primary" size="lg" onClick={onDismiss} autoFocus>
-          Keep playing
+        <Button variant="primary" size="lg" onClick={onRunAgain} autoFocus>
+          Run the simulation again
+        </Button>
+        <Button size="sm" onClick={onDismiss}>
+          Keep playing this run
         </Button>
       </div>
     </div>
