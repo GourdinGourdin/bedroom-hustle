@@ -3,6 +3,11 @@ import type { StageBalance } from "../../src/rules/rules.ts";
 
 /** Writes a number the way the balance files do: 1_500_000, 1.1, 25. */
 function literal(x: number): string {
+  if (x >= 1e21) {
+    // Past 1e21 JavaScript writes exponents anyway: write them tidily, 4.3e22.
+    const e = Math.floor(Math.log10(x));
+    return `${+(x / 10 ** e).toPrecision(3)}e${e}`;
+  }
   if (!Number.isInteger(x)) return String(+x.toPrecision(6));
   return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, "_");
 }
@@ -16,7 +21,7 @@ export function writeBalance(path: string, stage: StageBalance): void {
     if (at < 0) throw new Error(`${path}: no item ${id}`);
     const end = text.indexOf("}", at);
     const block = text.slice(at, end);
-    const re = new RegExp(`${key}: [0-9_.]+`);
+    const re = new RegExp(`${key}: [0-9_.]+(e\\+?[0-9]+)?`);
     if (!re.test(block)) throw new Error(`${path}: ${id} has no ${key}`);
     text = text.slice(0, at) + block.replace(re, `${key}: ${literal(value)}`) + text.slice(end);
   };

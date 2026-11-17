@@ -52,15 +52,15 @@ export const balance: StageBalance = {
     { id: "seed", name: "A real logo on the wall", price: 3_600_000_000 },
     { id: "series-a", name: "Ping-pong table (culture!)", price: 76_000_000_000 },
     { id: "series-b", name: "Neon sign that says DISRUPT", price: 3_900_000_000_000 },
-    { id: "ipo", name: "IPO", price: 310_000_000_000_000 },
+    { id: "ipo", name: "IPO", price: 240_000_000_000_000 },
   ],
   /**
-   * Funding round: an investor offer every fifteen minutes, worth two
+   * Funding round: an investor offer every twenty minutes, worth two
    * minutes of income (tuned in ticket 10).
    */
   signature: {
     kind: "funding",
-    intervalSeconds: 900,
+    intervalSeconds: 1200,
     offerSeconds: 30,
     payoutSeconds: 120,
     roundNames: ["Pre-seed", "Seed", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => `Series ${letter}`)],
