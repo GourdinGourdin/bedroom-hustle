@@ -157,12 +157,12 @@
     top: var(--s2);
     left: var(--s2);
   }
-  .scene3d-label.office-team-count {
+  .scene3d .scene3d-label.office-team-count {
     font-size: 10px;
     padding: 1px 7px 2px 5px;
     gap: 4px;
   }
-  .office-team-count::before {
+  .scene3d .office-team-count::before {
     width: 6px;
     height: 6px;
   }

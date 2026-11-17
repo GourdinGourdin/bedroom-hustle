@@ -31,6 +31,7 @@ import {
 import type { FrameInfo, Look, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
 import {
   bookedArt,
+  boxLabelArt,
   certificateArt,
   drawBrick,
   drawConcrete,
@@ -236,13 +237,14 @@ function buildFurniture(
     b.group.add(wash);
     PLANTS.slice(1).forEach(([u, v]) => b.place(plant("#2a2f40").group, u, v));
   } else {
-    const w = 6;
-    const h = 4.2;
+    const w = 8;
+    const h = 5.6;
     const sheet = b.pic("L", (LOGO.u0 + LOGO.u1) / 2 - w / 2, 0.05, 20, w, h, printed(svgTexture(paperSignArt(w, h), w, h, 512)));
     sheet.rotation.z = -0.03;
   }
   b.place(plant().group, PLANTS[0]![0], PLANTS[0]![1]);
   if (own.has("series-a")) buildPingPong(b);
+  else buildMovingBoxes(b);
   if (own.has("series-b")) {
     const w = NEON.v1 - NEON.v0;
     b.pic("R", 0.6, NEON.v1, NEON.z, w, NEON.h, new THREE.MeshBasicMaterial({ map: svgTexture(neonArt(w, NEON.h), w, NEON.h, 1024), transparent: true, toneMapped: false }));
@@ -307,12 +309,12 @@ function buildWifi(b: Builder, owned: boolean, onFrame: (fn: Ticker) => void) {
   const rings: THREE.MeshStandardMaterial[] = [];
   const puck = (u: number, v: number, z: number, onLeft: boolean) => {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.6, 28), mat("#f4f5f7", { rough: 0.35 }));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.7, 28), mat("#f4f5f7", { rough: 0.35 }));
     const ringMat = new THREE.MeshStandardMaterial({ color: "#4f9dff", emissive: "#4f9dff", emissiveIntensity: 2 });
     rings.push(ringMat);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.09, 8, 28), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.13, 8, 28), ringMat);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.32;
+    ring.position.y = 0.37;
     g.add(body, ring);
     // Stand the disc on the wall, facing out.
     if (onLeft) g.rotation.z = -Math.PI / 2;
@@ -322,7 +324,7 @@ function buildWifi(b: Builder, owned: boolean, onFrame: (fn: Ticker) => void) {
   };
   puck(WINDOWS.u0 - 2.6, 0.3, 21, false);
   puck(0.3, 35, 21, true);
-  puck(0.3, 68, 4, true);
+  puck(0.3, 22.5, 21, true);
   onFrame(({ t, reducedMotion }) => rings.forEach((m, i) => (m.emissiveIntensity = reducedMotion ? 2 : 1.3 + Math.sin(t * 2 + i * 1.7) * 0.9)));
 }
 
@@ -512,6 +514,24 @@ function buildPingPong(b: Builder) {
     b.box(pu - 0.3, pv + 1.2, 7.5, 0.6, 1.8, 0.3, mat(COLORS.woodLight), 0.1);
   }
   b.sphere(u + 2, v - 4, 7.9, 0.35, mat("#ffffff", { rough: 0.3 }), 12);
+}
+
+/** Boxes still packed from the bedroom, where the ping-pong table will go. */
+function buildMovingBoxes(b: Builder) {
+  const card = mat("#c99a62", { rough: 0.9 });
+  const tape = mat("#e8d6b0", { rough: 0.6 });
+  const cbox = (u: number, v: number, z: number, w: number, d: number, h: number, yaw: number, label: boolean) => {
+    const g = new Builder();
+    g.box(-w / 2, -d / 2, 0, w, d, h, card, 0.08);
+    g.box(-w / 2 - 0.02, -0.4, h - 0.02, w + 0.04, 0.8, 0.06, tape, 0.01);
+    if (label) g.pic("L", -w / 2 + 0.4, d / 2 + 0.01, h - 0.6, w - 0.8, 1.6, printed(svgTexture(boxLabelArt(w - 0.8, 1.6), w - 0.8, 1.6, 256)));
+    b.place(g.group, u, v, z, yaw);
+  };
+  const { u, v } = PING_PONG;
+  cbox(u - 3, v + 4, 0, 5.4, 4.4, 4.2, 0.1, true);
+  cbox(u + 3.4, v + 3, 0, 4, 4, 3.4, -0.25, false);
+  cbox(u - 2.6, v + 4.2, 4.2, 4, 3.4, 3, 0.3, false);
+  cbox(u + 1, v - 4, 0, 4.6, 4, 3.6, 0.05, true);
 }
 
 // ------------------------------------------------------------------ teams

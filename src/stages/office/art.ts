@@ -172,6 +172,12 @@ export function whiteboardArt(w: number, h: number): string {
     <circle cx="${w * 0.81}" cy="${h * 0.71}" r="${h * 0.09}" fill="none" stroke="#e2405a" stroke-width="${h * 0.02}"/>`;
 }
 
+/** A label on a moving box from the bedroom. */
+export function boxLabelArt(w: number, h: number): string {
+  return `<rect width="${w}" height="${h}" fill="#c99a62"/>
+    <text x="${w / 2}" y="${h * 0.72}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.6}" fill="#3a2a1a">BEDROOM</text>`;
+}
+
 /** The meeting room's door sign. */
 export function bookedArt(w: number, h: number): string {
   return `<rect width="${w}" height="${h}" rx="${h * 0.2}" fill="#e2405a"/>
