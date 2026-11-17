@@ -1,0 +1,239 @@
+/* The Universe stage's star map: chips, the anomaly button, the pull-back fade. */
+
+.uni-view {
+  /* Sideways drags turn the map; vertical swipes still scroll the page on a phone. */
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.uni-view:active {
+  cursor: grabbing;
+}
+
+.uni-view .scene3d-canvas {
+  touch-action: pan-y;
+}
+
+/* A colony's name tag on the map. */
+.uni-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 4px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  background: color-mix(in srgb, #0b0d18 72%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: opacity 160ms var(--ease, ease);
+}
+
+.uni-chip[data-state="next"] {
+  color: var(--text-dim);
+  font-weight: 700;
+  border-style: dashed;
+  background: color-mix(in srgb, #0b0d18 55%, transparent);
+}
+
+.uni-chip[data-state="next"] .uni-dot {
+  opacity: 0.45;
+}
+
+.uni-chip[data-state="working"] {
+  flex-wrap: wrap;
+  row-gap: 3px;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.uni-chip-gold {
+  color: var(--money);
+  border-color: color-mix(in srgb, var(--money) 40%, transparent);
+}
+
+.uni-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.uni-bar {
+  display: block;
+  flex-basis: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.uni-bar span {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left center;
+}
+
+/* The anomaly: a zero-size anchor on the signal, the button centred on it. */
+.uni-anomaly-anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+}
+
+.uni-anomaly {
+  position: absolute;
+  left: -40px;
+  top: -40px;
+  width: 80px;
+  height: 80px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 90, 216, 0.22), rgba(255, 90, 216, 0) 70%);
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: var(--font-ui);
+  color: #fff;
+  animation: uni-anomaly-in 380ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.uni-anomaly:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.uni-anomaly svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.uni-anomaly-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 5;
+}
+
+.uni-anomaly-time {
+  fill: none;
+  stroke: #ff5ad8;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  filter: drop-shadow(0 0 4px #ff5ad8);
+  transition: stroke 200ms;
+}
+
+.uni-anomaly-anchor[data-urgent="true"] .uni-anomaly-time {
+  stroke: #ffc94d;
+  filter: drop-shadow(0 0 4px #ffc94d);
+}
+
+.uni-anomaly-tag {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #c2259f, #6b3fd8);
+  box-shadow: 0 0 18px rgba(255, 90, 216, 0.55), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.uni-anomaly-tag strong {
+  font-weight: 900;
+}
+
+.uni-anomaly-pay {
+  color: #ffe9a8;
+  font-weight: 900;
+}
+
+.uni-anomaly-left {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.uni-anomaly:hover .uni-anomaly-tag {
+  filter: brightness(1.15);
+}
+
+@keyframes uni-anomaly-in {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* The payout when an anomaly is decoded, rising from where it was. */
+.uni-burst {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font-ui);
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--money);
+  text-shadow: 0 0 12px rgba(255, 201, 77, 0.8), 0 2px 4px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  animation: uni-burst 1.6s ease-out forwards;
+}
+
+@keyframes uni-burst {
+  from {
+    margin-top: 0;
+  }
+  to {
+    margin-top: -48px;
+  }
+}
+
+/* The pull-back with reduced motion: a fade to black and back. */
+.uni-fade {
+  position: absolute;
+  inset: 0;
+  background: #05060c;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.uni-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: color-mix(in srgb, #0b0d18 70%, transparent);
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uni-anomaly,
+  .uni-burst {
+    animation: none;
+  }
+}

@@ -1,36 +1,97 @@
-import { Panel, ProgressBar } from "../../ui/kit";
+import { useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import { Scene3D } from "../../scene3d";
+import { formatMoney } from "../../ui/formatMoney";
 import type { StageViewProps } from "../types";
+import { STAR_MAP_OPTIONS, setupStarMap } from "./starmap";
+import type { MapNav, StarMapData } from "./starmap";
+import "./universe.css";
+
+/** A press that moves less than this many pixels is a tap, not a drag. */
+const DRAG_SLOP = 6;
 
 /**
- * PLACEHOLDER view for the Universe stage, so the six-stage chain can be
- * played (ticket six-stages-3d/01). Ticket 08 replaces it with the 3D scene.
- * Shows the stage, the gig worked by hand and the automation owned; tapping
- * anywhere speeds up the gig worked by hand.
+ * The Universe stage's view: a 3D star map. Tapping the map speeds up the
+ * colony worked by hand; dragging sideways turns the map; the anomaly, when
+ * one is up, is a button on the map itself.
  */
-export function UniverseView({ view, act }: StageViewProps) {
-  const { labels } = view.stage;
-  const automated = view.gigs.filter((gig) => gig.agentCount > 0);
+export function UniverseView({ view, act, reducedMotion, signature, triggerSignature }: StageViewProps) {
+  const nav = useRef<MapNav>({ angle: 0, spin: 0, dragging: false }).current;
+  const press = useRef<{ x: number; last: number; time: number; moved: boolean; id: number } | null>(null);
+  const [turned, setTurned] = useState(false);
+  const claim = useRef(triggerSignature);
+  claim.current = triggerSignature;
+
+  const foundedKey = view.gigs.map((gig) => (gig.unlocked ? 1 : 0)).join("");
+  const fleetsKey = view.gigs.map((gig) => gig.agentCount).join(",");
+  const durationsKey = view.gigs.map((gig) => Math.round(gig.durationSeconds * 10)).join(",");
+  const ownedKey = [...view.equipment, ...view.lifestyle]
+    .filter((item) => item.owned)
+    .map((item) => item.id)
+    .join(",");
+  const founded = useMemo(() => foundedKey.split("").map((x) => x === "1"), [foundedKey]);
+  const fleets = useMemo(() => fleetsKey.split(",").map(Number), [fleetsKey]);
+  const durations = useMemo(() => durationsKey.split(",").map((x) => Number(x) / 10), [durationsKey]);
+  const owned = useMemo(() => (ownedKey ? ownedKey.split(",") : []), [ownedKey]);
+  const claimFn = useMemo(() => () => claim.current(), []);
+
+  const anomaly = signature?.kind === "anomaly" ? signature.active : null;
+  const data: StarMapData = {
+    founded,
+    fleets,
+    durations,
+    working: view.gigs.findIndex((gig) => gig.working),
+    progress: view.currentGig?.progress ?? 0,
+    owned,
+    anomaly: anomaly ? { remaining: anomaly.remainingSeconds, duration: anomaly.durationSeconds, payout: formatMoney(anomaly.payout) } : null,
+    claim: claimFn,
+    nav,
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    press.current = { x: e.clientX, last: e.clientX, time: performance.now(), moved: false, id: e.pointerId };
+    nav.spin = 0;
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    if (!p.moved && Math.abs(e.clientX - p.x) > DRAG_SLOP) {
+      p.moved = true;
+      nav.dragging = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setTurned(true);
+    }
+    if (!p.moved) return;
+    const width = e.currentTarget.clientWidth || 600;
+    const now = performance.now();
+    const delta = ((e.clientX - p.last) / width) * Math.PI * 1.2;
+    nav.angle += delta;
+    const dt = Math.max(1, now - p.time) / 1000;
+    nav.spin = nav.spin * 0.5 + (delta / dt) * 0.5;
+    p.last = e.clientX;
+    p.time = now;
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    press.current = null;
+    nav.dragging = false;
+    if (performance.now() - p.time > 80) nav.spin = 0;
+    if (!p.moved) act({ type: "tap" });
+  };
+
   return (
     <div
-      style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 16, overflow: "auto" }}
-      onPointerDown={() => act({ type: "tap" })}
+      className="stage-view uni-view"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
     >
-      <Panel title={`${view.stage.name} (placeholder view)`}>
-        <p>{view.stage.tagline}</p>
-        {view.currentGig ? (
-          <>
-            <p>
-              Working on: <strong>{view.currentGig.name}</strong>. Tap anywhere to work faster.
-            </p>
-            <ProgressBar value={view.currentGig.progress} label={`${view.currentGig.name} progress`} />
-          </>
-        ) : (
-          <p>Pick a {labels.gig} in the {labels.gigs} tab to start.</p>
-        )}
-        <p>
-          {labels.automation}: {automated.length === 0 ? "none yet" : automated.map((gig) => `${gig.name} ×${gig.agentCount}`).join(", ")}
-        </p>
-      </Panel>
+      <Scene3D data={data} options={STAR_MAP_OPTIONS} setup={setupStarMap} reducedMotion={reducedMotion}>
+        {!turned && <p className="uni-hint">Drag to turn the map · tap to speed up the colony you work</p>}
+      </Scene3D>
     </div>
   );
 }
