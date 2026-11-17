@@ -29,7 +29,7 @@ export const balance: StageBalance = {
   tapSeconds: 0.5,
   agentCostGrowth: 1.22,
   // Seven markets (spec story 7). The two added in version three, South Asia
-  // and Oceania, have first-pass numbers; ticket 10 sets the final ones. The
+  // and Oceania, are priced by the builder like the rest (ticket 10). The
   // ids of the first five are kept so World saves keep their offices.
   gigs: [
     { id: "north-america", name: "North America, where it's called freedom", unlockPrice: 0, durationSeconds: 4, payout: 4_000_000, agentBaseCost: 40_000_000 },

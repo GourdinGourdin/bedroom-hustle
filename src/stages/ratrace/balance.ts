@@ -11,8 +11,8 @@ import type { StageBalance } from "../../rules/rules";
  * second monitor, a laptop, a whiteboard beside him, a wall screen with the
  * GPU queue.
  *
- * Prices are first-pass, built with prototype/economy/build.ts (ticket
- * six-stages-3d/05); ticket 10 sets the final numbers.
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * (ticket six-stages-3d/10); check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "ratrace",
@@ -60,7 +60,7 @@ export const balance: StageBalance = {
   ],
   /**
    * Performance review every 3 minutes of play, graded on projects finished
-   * by hand since the last one. Thresholds are first-pass; ticket 10 tunes them.
+   * by hand since the last one. The simulator assumes the middle grade.
    */
   signature: {
     kind: "review",

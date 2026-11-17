@@ -7,9 +7,9 @@ import type { StageBalance } from "../../rules/rules";
  * automation is fleets that work them, and the last item of its lifestyle
  * ladder is the final goal, which completes the run.
  *
- * FIRST-PASS numbers (ticket six-stages-3d/08): every colony is worth
- * founding and the stage can be played through. Ticket 10 builds the final
- * prices with prototype/economy/build.ts.
+ * Prices, payouts and growth rates are built by prototype/economy/build.ts
+ * with the stage's settings in prototype/economy/targets.ts (ticket
+ * six-stages-3d/10); check them with prototype/economy/play-game.ts.
  */
 export const balance: StageBalance = {
   id: "universe",
