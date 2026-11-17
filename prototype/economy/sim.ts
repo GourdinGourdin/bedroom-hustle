@@ -15,7 +15,16 @@
 //   only if it still gets him to the stage goal sooner (otherwise he saves);
 // - buys the next lifestyle item as soon as it costs no more than `impulse`
 //   seconds of income (lifestyle earns nothing: it is a progress marker), and
-//   saves for it when nothing else would get him to the goal sooner.
+//   saves for it when nothing else would get him to the goal sooner;
+// - plays the stage's signature mechanic with a simple policy: always posts a
+//   thread, always accepts a funding round, always claims an anomaly, takes
+//   headlines as they come (never lobbies, works another market while his
+//   own is frozen), and gets a middling review grade (the middle grade's
+//   bonus, whatever his tapping earned). The casino is not played.
+//
+// He judges purchases on his income without any mechanic in force (a thread
+// or a headline would distort the paybacks); the money a mechanic brings is
+// measured apart, as the mechanic's share of the stage's income.
 
 import { advance, applyAction, createGame, readGame } from "../../src/rules/rules.ts";
 import type { Action, GameBalance, GameState, StageBalance } from "../../src/rules/rules.ts";
@@ -50,6 +59,8 @@ export interface Purchase {
   gain: number;
   /** price / gain in seconds; null for lifestyle. */
   payback: number | null;
+  /** True for the automation that reaches a milestone (doubling its gig's speed). */
+  milestone: boolean;
 }
 
 export interface StageRun {
@@ -63,6 +74,12 @@ export interface StageRun {
   trace: number[];
   /** The game when the run stopped. */
   state: GameState;
+  /** All money earned in the stage (gigs, taps and the mechanic). */
+  earned: number;
+  /** Money the signature mechanic brought: bonuses, plus extra (or lost) income while it was in force. */
+  signatureEarned: number;
+  /** How often the mechanic was used: threads posted, reviews, rounds accepted, headlines, anomalies claimed. */
+  signatureUses: number;
 }
 
 /** For probe runs: stop early instead of at the stage goal. */
@@ -86,12 +103,27 @@ interface Option {
   actions: Action[];
 }
 
-/** Money per second: automation plus the best open gig worked by hand at the player's tap rate. */
+/**
+ * Money per second: automation plus the best open gig worked by hand at the
+ * player's tap rate, with no signature mechanic in force.
+ */
 export function incomeOf(stage: StageBalance, s: GameState, player: Player = KEEN): number {
+  return liveIncomeOf({ ...stage, signature: undefined }, s, player);
+}
+
+/** The market a headline has frozen right now, if any. */
+function frozenGig(stage: StageBalance, s: GameState): string | null {
+  const active = s.stage.signature.headline.active;
+  return stage.signature?.kind === "headline" && active?.kind === "freeze" ? active.gigId : null;
+}
+
+/** Money per second as incomeOf, but with the mechanic in force (a thread, a boost; a frozen market is not worked by hand). */
+function liveIncomeOf(stage: StageBalance, s: GameState, player: Player = KEEN): number {
   const v = readGame({ offlineCapSeconds: 0, milestones: gameBalance.milestones, stages: [stage] }, s);
+  const frozen = frozenGig(stage, s);
   let hand = 0;
   for (const g of v.gigs) {
-    if (g.unlocked) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
+    if (g.unlocked && g.id !== frozen) hand = Math.max(hand, (g.payout * (1 + player.taps * stage.tapSeconds)) / g.durationSeconds);
   }
   return v.incomePerSecond + hand;
 }
@@ -178,16 +210,21 @@ export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop
 
   const workBestGig = () => {
     const v = readGame(b, s);
-    let best = v.gigs[0]!;
-    for (const g of v.gigs) if (g.unlocked && g.payout / g.durationSeconds > best.payout / best.durationSeconds) best = g;
-    if (v.currentGig?.id !== best.id) s = applyAction(b, s, { type: "startGig", gigId: best.id });
+    const frozen = frozenGig(stage, s);
+    let best: (typeof v.gigs)[number] | null = null;
+    for (const g of v.gigs) {
+      if (g.unlocked && g.id !== frozen && (!best || g.payout / g.durationSeconds > best.payout / best.durationSeconds)) best = g;
+    }
+    if (best && v.currentGig?.id !== best.id) s = applyAction(b, s, { type: "startGig", gigId: best.id });
   };
 
   const buy = (o: Option, rate: number) => {
     const { cost, after } = trial(s, o.actions);
     const gain = o.kind === "lifestyle" || o.kind === "goal" ? 0 : income(after) - rate;
     for (const a of o.actions) s = applyAction(b, s, a);
-    purchases.push({ t, wait: t - last, kind: o.kind, id: o.id, label: o.label, price: cost, income: rate, gain, payback: gain > 0 ? cost / gain : null });
+    const team = s.stage.agents.find((x) => x.gigId === o.id);
+    const milestone = (o.kind === "agent" || o.kind === "unlock") && gameBalance.milestones.counts.includes(team?.count ?? 0);
+    purchases.push({ t, wait: t - last, kind: o.kind, id: o.id, label: o.label, price: cost, income: rate, gain, payback: gain > 0 ? cost / gain : null, milestone });
     last = t;
     workBestGig();
   };
@@ -253,6 +290,61 @@ export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop
     ];
   };
 
+  // The signature mechanic: its policy, and the money it brings.
+  const mechanic = stage.signature;
+  let signatureEarned = 0;
+  let signatureUses = 0;
+  /** The rules' review bonus is replaced by the middle grade's (money and money earned alike). */
+  let reviewCorrection = 0;
+  let lastFrozen: string | null = null;
+  const bonus = (action: Action) => {
+    const before = s.money;
+    const next = applyAction(b, s, action);
+    if (next === s) return;
+    s = next;
+    signatureUses++;
+    signatureEarned += s.money - before;
+  };
+  const playMechanic = () => {
+    switch (mechanic?.kind) {
+      case "thread": {
+        const next = applyAction(b, s, { type: "postThread" });
+        if (next !== s) signatureUses++;
+        s = next;
+        break;
+      }
+      case "review": {
+        if (!s.stage.signature.review.pending) break;
+        const middle = mechanic.grades[Math.floor(mechanic.grades.length / 2)]!;
+        const fair = middle.bonusSeconds * liveIncomeOf(stage, s, { ...player, taps: 0 });
+        const before = s.money;
+        s = applyAction(b, s, { type: "acknowledgeReview" });
+        const paid = s.money - before;
+        s = { ...s, money: before + fair };
+        reviewCorrection += fair - paid;
+        signatureUses++;
+        signatureEarned += fair;
+        break;
+      }
+      case "funding":
+        if (s.stage.signature.funding.offer) bonus({ type: "acceptFunding" });
+        break;
+      case "anomaly":
+        if (s.stage.signature.anomaly.active) bonus({ type: "claimAnomaly" });
+        break;
+      case "headline": {
+        const frozen = frozenGig(stage, s);
+        if (frozen !== lastFrozen) {
+          lastFrozen = frozen;
+          workBestGig();
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
   workBestGig();
   while (!s.gameComplete && t < Math.min(CAP_SECONDS, stop.at ?? Infinity)) {
     if (t >= trace.length * TRACE_SECONDS) trace.push(income(s));
@@ -261,7 +353,11 @@ export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop
       lastLook = t;
       if (look()) continue;
     }
+    playMechanic();
+    if (mechanic && mechanic.kind !== "casino") signatureEarned += (liveIncomeOf(stage, s, player) - income(s)) * TICK;
+    const headlinesBefore = s.stage.signature.headline.drawn;
     s = advance(b, s, TICK);
+    if (s.stage.signature.headline.drawn > headlinesBefore) signatureUses++;
     t += TICK;
     tapClock += player.taps * TICK;
     while (tapClock >= 1) {
@@ -270,7 +366,18 @@ export function playStage(stage: StageBalance, player: Player = KEEN, stop: Stop
     }
   }
 
-  return { stage, finished: s.gameComplete, seconds: t, purchases, skipped: unbought(), trace, state: s };
+  return {
+    stage,
+    finished: s.gameComplete,
+    seconds: t,
+    purchases,
+    skipped: unbought(),
+    trace,
+    state: s,
+    earned: s.moneyEarned + reviewCorrection,
+    signatureEarned,
+    signatureUses,
+  };
 }
 
 export interface Checks {
@@ -281,7 +388,9 @@ export interface Checks {
   longestWait: Purchase;
   /**
    * The worst case of a purchase paying back faster than a cheaper one bought
-   * before it: the earlier payback divided by the later one.
+   * before it: the earlier payback divided by the later one. Automation that
+   * reaches a milestone is left out: doubling a gig's speed is meant to be a
+   * bargain.
    */
   worstJump: { ratio: number; earlier: Purchase | null; later: Purchase | null };
 }
@@ -293,9 +402,9 @@ export function check(run: StageRun): Checks {
   const longestWait = ps.reduce((a, p) => (p.wait > a.wait ? p : a));
   let worstJump: Checks["worstJump"] = { ratio: 1, earlier: null, later: null };
   ps.forEach((later, j) => {
-    if (later.payback === null) return;
+    if (later.payback === null || later.milestone) return;
     for (const earlier of ps.slice(0, j)) {
-      if (earlier.payback === null || earlier.price >= later.price) continue;
+      if (earlier.payback === null || earlier.milestone || earlier.price >= later.price) continue;
       const ratio = earlier.payback / later.payback;
       if (ratio > worstJump.ratio) worstJump = { ratio, earlier, later };
     }

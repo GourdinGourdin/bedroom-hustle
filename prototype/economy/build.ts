@@ -39,6 +39,8 @@ import {
   FIRST_ITEM_AT,
   GOAL_PAYBACK,
   LAST_ITEM_AT,
+  PAYBACK_CAP_END,
+  PAYBACK_CAP_START,
   TIER_GAIN,
   UNLOCK_SHARE,
   targetMinutes,
@@ -85,6 +87,11 @@ function ladder(base: StageBalance): Slot[] {
 function acceptedPayback(paybacks: number[]): number {
   const last = paybacks.slice(-9).sort((a, b) => a - b);
   return last.length ? last[last.length >> 1]! : 30;
+}
+
+/** The cap on the payback the player should have to accept, at a time in the stage. */
+export function paybackCap(t: number, target: number): number {
+  return PAYBACK_CAP_START + ((PAYBACK_CAP_END - PAYBACK_CAP_START) * Math.min(1, t / target));
 }
 
 function setSlot(stage: StageBalance, slot: Slot, price: number, payout?: number): StageBalance {
@@ -162,7 +169,9 @@ export function build(base: StageBalance, target: number, exponent: number): Sta
       if (!owns(stage, state, earlier)) state = trialOf(setSlot(stage, earlier, FREE), state, actionsFor(earlier)).after;
     }
     const income = incomeOf(stage, state);
-    const payback = acceptedPayback(run.purchases.flatMap((p) => (p.payback === null ? [] : [p.payback])));
+    // The payback the player accepts then, but never more than the cap: a
+    // ladder item is a step up, not one more slow purchase.
+    const payback = Math.min(paybackCap(at, target), acceptedPayback(run.purchases.flatMap((p) => (p.payback === null ? [] : [p.payback]))));
     if (slot.kind === "unlock") {
       // Payout so the first automation adds TIER_GAIN of the income: the gain is
       // close to proportional to the payout, so two rounds settle it.
@@ -178,7 +187,7 @@ export function build(base: StageBalance, target: number, exponent: number): Sta
     } else {
       stage = setSlot(stage, slot, payback * gainOf(stage, state, slot));
     }
-    if (process.env.DEBUG) console.log(i, slot.kind, slot.id, Math.round(at), "income", income.toPrecision(3), "payback", payback.toFixed(1));
+    if (process.env.DEBUG) console.log(i, slot.kind, slot.id, clock(at), "income", income.toPrecision(3), "payback", payback.toFixed(1));
   });
 
   // Pace: lifestyle markers from the income curve, the goal for the target length.
@@ -204,7 +213,8 @@ export function fitStage(base: StageBalance, depth: number): { exponent: number;
   return { exponent, stage: build(base, target, exponent) };
 }
 
-const id = process.argv[2];
+// Only when run as the builder itself (build.mjs), not when bundled into another tool.
+const id = /build\.m?[jt]s$/.test(process.argv[1] ?? "") ? process.argv[2] : undefined;
 if (id) {
   const depth = gameBalance.stages.findIndex((s) => s.id === id);
   const base = gameBalance.stages[depth];
