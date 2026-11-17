@@ -7,6 +7,12 @@ import { START_ANGLE, STAR_MAP_OPTIONS, setupStarMap } from "./starmap";
 import type { MapNav, StarMapData } from "./starmap";
 import "./universe.css";
 
+/** Whole seconds as m:ss, rounded up, for a countdown. */
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** A press that moves less than this many pixels is a tap, not a drag. */
 const DRAG_SLOP = 6;
 
@@ -36,6 +42,7 @@ export function UniverseView({ view, act, reducedMotion, signature, triggerSigna
   const claimFn = useMemo(() => () => claim.current(), []);
 
   const anomaly = signature?.kind === "anomaly" ? signature.active : null;
+  const nextAnomaly = signature?.kind === "anomaly" && !signature.active ? signature.nextInSeconds : null;
   const data: StarMapData = {
     founded,
     fleets,
@@ -94,6 +101,12 @@ export function UniverseView({ view, act, reducedMotion, signature, triggerSigna
       onPointerCancel={onPointerUp}
     >
       <Scene3D data={data} options={STAR_MAP_OPTIONS} setup={setupStarMap} reducedMotion={reducedMotion}>
+        {nextAnomaly !== null && (
+          <p className="uni-scan" aria-live="off">
+            <span className="uni-scan-dot" aria-hidden="true" />
+            Scanning deep space · next anomaly in {clock(nextAnomaly)}
+          </p>
+        )}
         {!turned && (
           <p className="uni-hint">
             Drag to turn the map<span className="uni-hint-more"> · tap to speed up the colony you work</span>

@@ -260,3 +260,45 @@
     padding: 3px 8px 4px;
   }
 }
+
+/* Between anomalies: a small countdown to the next one, top left of the map. */
+.uni-scan {
+  position: absolute;
+  top: var(--s3);
+  left: var(--s3);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  padding: 6px 12px 7px;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-soft);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  max-width: calc(100% - 2 * var(--s3));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uni-scan-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-violet2);
+}
+
+@media (max-width: 720px) {
+  .uni-scan {
+    top: var(--s2);
+    left: var(--s2);
+    font-size: 12px;
+  }
+}

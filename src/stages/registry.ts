@@ -1,5 +1,5 @@
-import { EQUIPMENT_ICON, GIG_ICON, LIFESTYLE_ICON, SKILL_ICON } from "../art";
-import type { PixelSprite } from "../art";
+import { EQUIPMENT_ICON, GIG_ICON, LIFESTYLE_ICON, SKILL_ICON } from "../ui/icons";
+import type { IconDef } from "../ui/icons";
 import { gameBalance } from "./gameBalance";
 import { officeStage } from "./office";
 import { ratraceStage } from "./ratrace";
@@ -33,7 +33,7 @@ export function allStages(): StageDefinition[] {
 
 export type ItemKind = "gig" | "skill" | "equipment" | "lifestyle";
 
-const FALLBACK_ICONS: Record<ItemKind, PixelSprite> = {
+const FALLBACK_ICONS: Record<ItemKind, IconDef> = {
   gig: GIG_ICON,
   skill: SKILL_ICON,
   equipment: EQUIPMENT_ICON,
@@ -41,6 +41,6 @@ const FALLBACK_ICONS: Record<ItemKind, PixelSprite> = {
 };
 
 /** A stage item's icon, or the generic icon for its kind when the stage has none. */
-export function itemIcon(stage: StageDefinition, kind: ItemKind, id: string): PixelSprite {
+export function itemIcon(stage: StageDefinition, kind: ItemKind, id: string): IconDef {
   return stage.icons[id] ?? FALLBACK_ICONS[kind];
 }

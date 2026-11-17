@@ -9,7 +9,7 @@ export { Rebuildable, SceneHost, keepInLight } from "./host";
 export type { CameraOptions, CameraShot, FrameInfo, LightOptions, RoomBounds, SceneHostOptions, SceneLabel } from "./host";
 export { HERO, bot, chair, desk, floorLamp, keyboard, lookFor, monitor, person, plant, rack, roomShell } from "./pieces";
 export type { Cell, DeskOptions, Look, MonitorOptions, PersonPiece, Piece, RackOptions, RoomShellOptions } from "./pieces";
-export { effectiveQuality, getQualitySetting, setQualitySetting, useQuality } from "./quality";
+export { effectiveQuality, setQualitySetting, useQuality } from "./quality";
 export type { Quality, QualitySetting } from "./quality";
 export { QualityControl, Scene3D } from "./Scene3D";
 export type { Scene3DProps, SceneUpdate } from "./Scene3D";

@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
-import * as sharedIcons from "../art/icons";
-import type { PixelSprite } from "../art/sprite";
+import { GLYPH_NAMES } from "../ui/icons";
 import type { ReviewBalance } from "../rules/rules";
 import { gameBalance } from "./gameBalance";
 import { allStages } from "./registry";
-import { emblem as officeEmblem, icons as officeIcons } from "./office/icons";
-import { emblem as roomEmblem, icons as roomIcons } from "./room/icons";
-import { claudeAppIcon, emblem as screenEmblem, icons as screenIcons } from "./screen/icons";
-import { emblem as worldEmblem, icons as worldIcons } from "./world/icons";
 
 describe("the game balance", () => {
   it("plays Screen, Room, Rat Race, Office, World and Universe in that order", () => {
@@ -126,30 +121,18 @@ describe("the game balance", () => {
   });
 });
 
-describe("pixel art", () => {
-  const stageIconSets = { screen: screenIcons, room: roomIcons, office: officeIcons, world: worldIcons };
-  const sprites: [string, PixelSprite][] = [
-    ...Object.entries(sharedIcons),
-    ["screen emblem", screenEmblem],
-    ["room emblem", roomEmblem],
-    ["office emblem", officeEmblem],
-    ["world emblem", worldEmblem],
-    ["claude app icon", claudeAppIcon],
-    ...Object.entries(stageIconSets).flatMap(([stage, set]) =>
-      Object.entries(set).map(([id, sprite]) => [`${stage} ${id}`, sprite] as [string, PixelSprite]),
-    ),
-  ];
-
-  it.each(sprites)("%s is a 16x16 icon", (_name, sprite) => {
-    expect(sprite.rows).toHaveLength(16);
-    for (const row of sprite.rows) expect(row).toHaveLength(16);
+describe("stage icons", () => {
+  it("gives every item of every stage an icon of its own, and none for items it lacks", () => {
+    for (const stage of allStages()) {
+      const { balance } = stage;
+      const ids = [...balance.gigs, ...balance.skills, ...balance.equipment, ...balance.lifestyle].map((item) => item.id);
+      expect(Object.keys(stage.icons).sort(), stage.id).toEqual([...ids].sort());
+    }
   });
 
-  it("only has icons for items its stage has", () => {
-    for (const stage of gameBalance.stages) {
-      const ids = new Set([...stage.gigs, ...stage.skills, ...stage.equipment, ...stage.lifestyle].map((item) => item.id));
-      const set: Record<string, PixelSprite> = stageIconSets[stage.id as keyof typeof stageIconSets] ?? {};
-      for (const id of Object.keys(set)) expect(ids).toContain(id);
+  it("only uses glyphs the icon set has", () => {
+    for (const stage of allStages()) {
+      for (const def of [stage.emblem, ...Object.values(stage.icons)]) expect(GLYPH_NAMES, stage.id).toContain(def.glyph);
     }
   });
 });

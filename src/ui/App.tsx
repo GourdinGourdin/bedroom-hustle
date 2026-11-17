@@ -1,4 +1,3 @@
-import { PALETTE } from "../art";
 import { stageDefinition } from "../stages/registry";
 import { useSoundEffects } from "../sound";
 import { GainLayer, useGainFloats } from "./feedback";
@@ -30,7 +29,7 @@ export function App() {
     <div
       className="shell"
       data-stage={stage.id}
-      style={{ ["--stage-accent" as string]: PALETTE[stage.accent] }}
+      style={{ ["--stage-accent" as string]: `var(--c-${stage.accent})` }}
       onPointerDownCapture={recordPointer}
     >
       <TopBar view={view} stage={stage} onReset={reset} onRunAgain={runAgain} />

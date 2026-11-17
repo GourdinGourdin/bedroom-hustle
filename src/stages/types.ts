@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { PaletteKey, PixelSprite } from "../art";
+import type { IconDef } from "../ui/icons";
 import type { Action, GameView, SignatureView, StageBalance } from "../rules/rules";
 
 /**
@@ -45,11 +45,11 @@ export interface StageViewProps {
 }
 
 /**
- * A stage's pixel icons, by item id: every gig, skill, equipment and
+ * A stage's icons, by item id: every gig, skill, equipment and
  * lifestyle id of the stage's balance. A missing id falls back to a generic
  * icon for its kind.
  */
-export type StageIcons = Readonly<Record<string, PixelSprite>>;
+export type StageIcons = Readonly<Record<string, IconDef>>;
 
 /** Everything specific to one stage, as the shell needs it. */
 export interface StageDefinition {
@@ -64,8 +64,15 @@ export interface StageDefinition {
   /** The stage's view: fills the area beside (or above) the side panel. */
   View: ComponentType<StageViewProps>;
   icons: StageIcons;
-  /** A 16x16 emblem for the stage: in the top bar and the stage transition. */
-  emblem: PixelSprite;
-  /** The stage's signature colour: tints the top bar's stage badge and the transition. */
-  accent: PaletteKey;
+  /** The stage's emblem: in the top bar and the stage transition. */
+  emblem: IconDef;
+  /**
+   * The stage's signature colour, as a token name from tokens.css (the
+   * shell uses `var(--c-<accent>)`): tints the top bar's stage badge and the
+   * transition.
+   */
+  accent: AccentColor;
 }
+
+/** The token colours a stage can take as its accent. */
+export type AccentColor = "blue2" | "blue3" | "violet2" | "green3" | "gold3" | "pink2" | "red2";

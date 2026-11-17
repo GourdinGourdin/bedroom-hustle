@@ -1,41 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { PixelIcon } from "../../art";
-import type { PixelSprite } from "../../art";
 
 function classes(...names: (string | false | null | undefined)[]): string {
   return names.filter(Boolean).join(" ");
-}
-
-export interface PanelProps {
-  /** A heading in the panel's title strip. Leave out for a plain framed box. */
-  title?: ReactNode;
-  icon?: PixelSprite;
-  /** Something on the right of the title strip: a figure or a small button. */
-  aside?: ReactNode;
-  /**
-   * "raised" is the normal panel; "inset" is a sunken well (a slot, a
-   * screen); "gold" marks something special such as the stage goal.
-   */
-  tone?: "raised" | "inset" | "gold";
-  className?: string;
-  children?: ReactNode;
-}
-
-/** A rounded, softly shadowed box, with an optional title row. */
-export function Panel({ title, icon, aside, tone = "raised", className, children }: PanelProps) {
-  return (
-    <section className={classes("frame", `frame-${tone}`, "panel", className)}>
-      {title !== undefined && (
-        <header className="panel-head">
-          {icon && <PixelIcon sprite={icon} scale={1} />}
-          <h2 className="panel-title">{title}</h2>
-          {aside !== undefined && <span className="panel-aside">{aside}</span>}
-        </header>
-      )}
-      {children}
-    </section>
-  );
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -45,14 +12,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    */
   variant?: "buy" | "primary" | "plain" | "danger";
   size?: "sm" | "md" | "lg";
-  icon?: PixelSprite;
 }
 
 /**
  * A rounded button with a soft lift; it presses in slightly and flashes
  * briefly when clicked.
  */
-export function Button({ variant = "plain", size = "md", icon, className, children, onClick, ...rest }: ButtonProps) {
+export function Button({ variant = "plain", size = "md", className, children, onClick, ...rest }: ButtonProps) {
   const [flash, setFlash] = useState(0);
   useEffect(() => {
     if (!flash) return;
@@ -70,7 +36,6 @@ export function Button({ variant = "plain", size = "md", icon, className, childr
       }}
       {...rest}
     >
-      {icon && <PixelIcon sprite={icon} scale={1} />}
       {children}
     </button>
   );
@@ -78,7 +43,6 @@ export function Button({ variant = "plain", size = "md", icon, className, childr
 
 export interface WindowProps {
   title: ReactNode;
-  icon?: PixelSprite;
   /** Shows a close box in the title bar. */
   onClose?: () => void;
   /** A focused window has a lit title bar. */
@@ -88,14 +52,13 @@ export interface WindowProps {
 }
 
 /**
- * An application window: a title bar with an icon and a close button, over
+ * An application window: a title bar with a close button, over
  * a rounded body. For the Screen stage's apps and the casino.
  */
-export function Window({ title, icon, onClose, active = true, className, children }: WindowProps) {
+export function Window({ title, onClose, active = true, className, children }: WindowProps) {
   return (
     <div className={classes("frame", "frame-raised", "window", className)} data-active={active} role="group">
       <div className="window-bar">
-        {icon && <PixelIcon sprite={icon} scale={1} />}
         <span className="window-title">{title}</span>
         {onClose && (
           <button type="button" className="window-close" aria-label="Close" onClick={onClose}>
