@@ -3,7 +3,7 @@ import type { PointerEvent } from "react";
 import { Scene3D } from "../../scene3d";
 import { formatMoney } from "../../ui/formatMoney";
 import type { StageViewProps } from "../types";
-import { STAR_MAP_OPTIONS, setupStarMap } from "./starmap";
+import { START_ANGLE, STAR_MAP_OPTIONS, setupStarMap } from "./starmap";
 import type { MapNav, StarMapData } from "./starmap";
 import "./universe.css";
 
@@ -16,7 +16,7 @@ const DRAG_SLOP = 6;
  * one is up, is a button on the map itself.
  */
 export function UniverseView({ view, act, reducedMotion, signature, triggerSignature }: StageViewProps) {
-  const nav = useRef<MapNav>({ angle: 0, spin: 0, dragging: false }).current;
+  const nav = useRef<MapNav>({ angle: START_ANGLE, spin: 0, dragging: false }).current;
   const press = useRef<{ x: number; last: number; time: number; moved: boolean; id: number } | null>(null);
   const [turned, setTurned] = useState(false);
   const claim = useRef(triggerSignature);

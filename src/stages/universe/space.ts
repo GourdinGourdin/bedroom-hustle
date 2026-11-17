@@ -542,7 +542,7 @@ export function station(radius: number): THREE.Group {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.16, 12, 48), hull);
   ring.rotation.x = Math.PI / 2;
   g.add(ring);
-  const lights = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.05, 6, 48), glow(COLORS.cyan, 2.2));
+  const lights = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.05, 6, 48), glow(COLORS.cyan, 0.9));
   lights.rotation.x = Math.PI / 2;
   lights.position.y = radius * 0.13;
   g.add(lights);
@@ -552,10 +552,10 @@ export function station(radius: number): THREE.Group {
     spoke.rotation.y = (i * Math.PI) / 4;
     g.add(spoke);
   }
-  const hub = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.3, 16, 12), glow(COLORS.gold, 1.6));
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.3, 16, 12), mat(COLORS.gold, { emissive: COLORS.gold, ei: 0.35, rough: 0.4 }));
   g.add(hub);
   // The ball pit, in a glass bubble on top. Mandatory fun.
-  const pit = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.2, 12, 10), glow(COLORS.pink, 1.4));
+  const pit = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.2, 12, 10), glow(COLORS.pink, 0.7));
   pit.position.y = radius * 0.32;
   g.add(pit);
   return g;
@@ -565,7 +565,7 @@ export function station(radius: number): THREE.Group {
 export function elevator(radius: number): THREE.Group {
   const g = new THREE.Group();
   const height = radius * 2.6;
-  const tether = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.025, radius * 0.025, height, 6), glow("#bfe8ff", 1.6));
+  const tether = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.018, radius * 0.018, height, 6), mat("#cfe6ff", { emissive: "#7fb8ff", ei: 0.25, metal: 0.4, rough: 0.3 }));
   tether.position.y = radius + height / 2;
   g.add(tether);
   const top = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.5, radius * 0.22, radius * 0.5), mat("#e9ecf3", { rough: 0.4, metal: 0.4 }));
@@ -659,9 +659,9 @@ export function wormhole(radius: number): { group: THREE.Group; swirl: THREE.Mes
     new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   );
   group.add(swirl);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.08, 10, 48), glow(COLORS.violet, 2.4));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.08, 10, 48), glow(COLORS.violet, 1.2));
   group.add(rim);
-  group.add(glowSprite("#a68bff", radius * 4, 0.6));
+  group.add(glowSprite("#a68bff", radius * 3.4, 0.3));
   // The toll booth: a little cabin and a striped barrier.
   const booth = new THREE.Group();
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.4, radius * 0.5, radius * 0.4), mat("#f4f1ea"));
@@ -685,7 +685,7 @@ export function wormhole(radius: number): { group: THREE.Group; swirl: THREE.Mes
  * his desk learning AI. Built from the kit's own furniture, in room units
  * (a 34-unit room), centred on the origin.
  */
-export function simulationCube(): { group: THREE.Group; frame: (t: number, still: boolean) => void } {
+export function simulationCube(): { group: THREE.Group; frame: (t: number, still: boolean, facing: number) => void } {
   const group = new THREE.Group();
   const S = 34;
   const inner = new THREE.Group();
@@ -742,9 +742,10 @@ export function simulationCube(): { group: THREE.Group; frame: (t: number, still
   group.add(glowSprite("#47e0ff", S * 3.2, 0.35));
   return {
     group,
-    frame: (t, still) => {
+    frame: (t, still, facing) => {
       if (!still) guy.frame({ t, dt: 1 / 60, reducedMotion: false, quality: "full" });
-      group.rotation.y = still ? 0.5 : 0.5 + Math.sin(t * 0.25) * 0.25;
+      // `facing` turns the open corner of the room towards the camera.
+      group.rotation.y = facing + (still ? 0 : Math.sin(t * 0.25) * 0.2);
     },
   };
 }

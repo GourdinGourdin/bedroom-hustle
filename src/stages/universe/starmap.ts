@@ -54,12 +54,15 @@ export interface StarMapData {
   nav: MapNav;
 }
 
+/** The map starts turned so the Sun is in front of Earth: its lit side faces the camera. */
+export const START_ANGLE = Math.PI * 0.9;
+
 /** Short place names for the chips on the map, in colony order. */
 export const PLACE_NAMES = ["Moon", "Mars", "Asteroid belt", "Europa", "Titan", "Proxima b", "TRAPPIST-1"] as const;
 
 export const STAR_MAP_OPTIONS: SceneHostOptions = {
   camera: { bounds: boundsOf(frameFor(1)), elevation: 40, azimuth: 45, padding: 0.04, sway: 0.8 },
-  lights: { sky: "#6f7fb8", ground: "#141420", hemi: 0.55, keyColor: "#fff1dc", keyIntensity: 0.35, keyFrom: [0, 0, 400], fillIntensity: 0.25, fillFrom: [300, 300, 200] },
+  lights: { sky: "#6f7fb8", ground: "#141420", hemi: 0.55, keyColor: "#fff1dc", keyIntensity: 0.35, keyFrom: [0, 0, 400], fillIntensity: 0.7, fillFrom: [300, 300, 200] },
   background: "#05060c",
   exposure: 1.15,
   bloom: 0.6,
@@ -228,8 +231,8 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       pos: new THREE.Vector3(),
       base,
       halo,
-      out: line(0.5),
-      back: line(0.22),
+      out: line(0.65),
+      back: line(0.3),
       curveOut: new THREE.QuadraticBezierCurve3(),
       curveBack: new THREE.QuadraticBezierCurve3(),
       label,
@@ -273,7 +276,7 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     new THREE.CircleGeometry(RADIUS.moon * 0.62, 32),
     new THREE.MeshBasicMaterial({ map: logoTexture(), transparent: true, toneMapped: false, depthWrite: false }),
   );
-  const moonLogoGlow = glowSprite("#ffc94d", RADIUS.moon * 3.2, 0.7);
+  const moonLogoGlow = glowSprite("#ffc94d", RADIUS.moon * 2.6, 0.32);
   moon.fixed.add(moonLogo, moonLogoGlow);
   const yourStar = new THREE.Group();
   yourStar.add(glowSprite("#ffd56a", 16, 1), glowSprite("#ffffff", 5, 0.9), spikes("#ffe6a0", 26));
@@ -525,24 +528,26 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       c.out.visible = showRoute;
       c.back.visible = showRoute && fleets > 0;
       if (showRoute) {
-        const start = tmp2.copy(earthPos);
-        const end = c.pos;
+        // From Earth's surface to the colony's, never through either body.
+        const dir = tmp2.copy(c.pos).sub(earthPos).normalize();
+        const start = earthPos.clone().addScaledVector(dir, earthR * 1.05);
+        const end = c.pos.clone().addScaledVector(dir, -c.displayR * 1.2);
         const dist = start.distanceTo(end);
         const mid = start.clone().add(end).multiplyScalar(0.5);
-        const lift = Math.max(dist * 0.32, earthR * 2.2);
-        c.curveOut.v0.copy(start).y += earthR * 0.9;
+        const lift = Math.max(dist * 0.32, earthR * 1.6);
+        c.curveOut.v0.copy(start).y += earthR * 0.6;
         c.curveOut.v1.copy(mid).y += lift;
-        c.curveOut.v2.copy(end).y += c.displayR * 0.9;
-        c.curveBack.v0.copy(start);
-        c.curveBack.v1.copy(mid).y += lift * 0.35;
-        c.curveBack.v2.copy(end);
+        c.curveOut.v2.copy(end).y += c.displayR * 0.8;
+        c.curveBack.v0.copy(start).y -= earthR * 0.3;
+        c.curveBack.v1.copy(mid).y += lift * 0.3;
+        c.curveBack.v2.copy(end).y -= c.displayR * 0.3;
         writeLine(c.out, c.curveOut);
         writeLine(c.back, c.curveBack);
       }
 
       // Fleet lights: up to a dozen per route, evenly spaced on a loop out and back.
       if (isFounded && fleets > 0) {
-        color.set(GIG_COLORS[i]!).lerp(WHITE, 0.25);
+        color.set(GIG_COLORS[i]!).lerp(WHITE, 0.4);
         const n = Math.min(fleets, LIGHTS_PER_ROUTE);
         const period = 5 + 7 * Math.min(1, c.curveOut.v0.distanceTo(c.curveOut.v2) / R) + Math.min(6, (data.durations[i] ?? 4) / 20);
         for (let k = 0; k < n; k++) {
@@ -605,8 +610,8 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     hq.visible = owned.has("orbital-hq");
     if (hq.visible) {
       const a = 0.8 + t * 0.25;
-      const d = RADIUS.earth * 1.75;
-      hq.position.set(Math.cos(a) * d, RADIUS.earth * 0.55, Math.sin(a) * d);
+      const d = RADIUS.earth * 2.1;
+      hq.position.set(Math.cos(a) * d, RADIUS.earth * 0.9, Math.sin(a) * d);
       hq.rotation.set(0.35, t * 0.6, 0.2);
     }
     swarm.group.visible = owned.has("dyson");
@@ -633,7 +638,7 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     if (sim.group.visible) {
       sim.group.position.copy(W(SIM_AT[0], SIM_AT[1], 0)).setY(R * 0.2);
       sim.group.scale.setScalar((R * 0.16) / 34);
-      sim.frame(f.t, still);
+      sim.frame(f.t, still, -nav.angle);
     }
 
     // ---- the anomaly

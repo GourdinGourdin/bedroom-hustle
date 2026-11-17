@@ -63,7 +63,7 @@ export const RADIUS = {
   exo: 0.9,
 } as const;
 
-export const MOON_ORBIT: Satellite = { orbit: 6, period: 46, phase: 210 };
+export const MOON_ORBIT: Satellite = { orbit: 7.5, period: 46, phase: 210 };
 export const EUROPA_ORBIT: Satellite = { orbit: 11, period: 38, phase: 40 };
 export const TITAN_ORBIT: Satellite = { orbit: 13, period: 52, phase: 120 };
 export const PROXIMA_B_ORBIT: Satellite = { orbit: 9, period: 30, phase: 300 };
@@ -82,7 +82,7 @@ export interface Frame {
  * order (Moon, Mars, belt, Europa, Titan, Proxima b, TRAPPIST-1).
  */
 const REGIONS: Frame[] = [
-  { u: EARTH[0], v: EARTH[1], r: 10, z: 4 },
+  { u: EARTH[0], v: EARTH[1], r: 11, z: 4 },
   { u: MARS[0], v: MARS[1], r: 9, z: 4 },
   { u: 0, v: 0, r: BELT.outer + 6, z: 10 },
   { u: JUPITER[0], v: JUPITER[1], r: 24, z: 14 },
