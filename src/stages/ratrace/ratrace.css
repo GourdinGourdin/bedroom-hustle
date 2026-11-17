@@ -1,0 +1,361 @@
+/* The Rat Race stage: the performance review over the lab, and its labels. Uses the shell's tokens. */
+
+.ratrace-gpu-count {
+  white-space: pre-line;
+  text-align: center;
+}
+
+.ratrace-you {
+  color: #1d1f40;
+  background: #b6f25a;
+}
+
+/* --- Countdown to the next review --------------------------------------- */
+
+.rr-clock {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: min(290px, calc(100% - 24px));
+  padding: 10px 12px 11px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: var(--shadow-md), var(--edge);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-ui);
+  color: var(--text);
+  cursor: default;
+}
+
+.rr-clock-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rr-clock-title {
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--text-soft);
+}
+
+.rr-clock-short {
+  display: none;
+}
+
+.rr-clock-time {
+  font-size: var(--num-md);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-clock-timebar {
+  height: 4px;
+  margin: 6px 0 4px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.rr-clock-timebar span {
+  display: block;
+  height: 100%;
+  background: #8b8cf0;
+  transition: width 1s linear;
+}
+
+.rr-view {
+  container-type: size;
+}
+
+.rr-clock-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.rr-clock-row .rr-track {
+  flex: 1;
+  margin: 0;
+}
+
+.rr-clock-count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.rr-clock-count strong {
+  font-size: var(--num-sm);
+  color: var(--text);
+}
+
+.rr-clock-next {
+  margin-bottom: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.rr-track {
+  position: relative;
+  height: 8px;
+  margin: 8px 0 8px;
+  border-radius: 999px;
+  background: var(--well);
+}
+
+.rr-track-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: #b6f25a;
+  transition: width var(--step) var(--ease);
+}
+
+.rr-track-mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--text-dim);
+}
+
+.rr-grades {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-grade {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 6px;
+  line-height: 1.2;
+  border-radius: var(--r-sm);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.rr-grade-need {
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-grade-bonus {
+  color: var(--money);
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-grade.is-reached {
+  background: color-mix(in srgb, #b6f25a 16%, transparent);
+  color: var(--text);
+}
+
+/* A narrow view (a phone, or a small window): a slimmer countdown. */
+@container (max-width: 560px) {
+  .rr-clock {
+    bottom: 8px;
+    left: 8px;
+    width: min(250px, calc(100% - 16px));
+    padding: 8px 10px 9px;
+  }
+  .rr-clock-time {
+    font-size: var(--num-sm);
+  }
+  .rr-clock-next {
+    display: none;
+  }
+  .rr-grade {
+    padding: 3px 5px;
+    font-size: 11px;
+  }
+}
+
+/* --- The review card --------------------------------------------------------- */
+
+.rr-card-backdrop {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 12, 24, 0.35);
+  animation: rr-fade var(--step) var(--ease);
+}
+
+.rr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(360px, 100%);
+  padding: 22px 22px 18px;
+  border: 0;
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg), var(--edge);
+  font-family: var(--font-ui);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  animation: rr-pop 360ms var(--ease);
+}
+
+.rr-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.rr-card-kicker {
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.rr-card-grade {
+  font-size: var(--text-xl);
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.rr-card[data-grade="0"] .rr-card-grade {
+  color: #ffb36b;
+}
+
+.rr-card[data-grade="1"] .rr-card-grade {
+  color: #9fb4ff;
+}
+
+.rr-card[data-grade="2"] .rr-card-grade {
+  color: #b6f25a;
+}
+
+.rr-card-line {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.rr-card-quip {
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+.rr-card-bonus {
+  margin-top: 6px;
+  font-size: var(--num-xl);
+  font-weight: 900;
+  color: var(--money);
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-card-cta {
+  margin-top: 4px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #b6f25a;
+  color: #1d1f40;
+  font-size: var(--text-sm);
+  font-weight: 900;
+}
+
+@keyframes rr-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rr-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-card,
+  .rr-card-backdrop {
+    animation: none;
+  }
+  .rr-clock-timebar span,
+  .rr-track-fill {
+    transition: none;
+  }
+}
+
+/* A small view (a phone): the countdown keeps the time, the count and what each grade needs, in three lines. */
+@container ((max-width: 560px) and (max-height: 420px)) or (max-height: 330px) {
+  /* Over the top of the left wall, where it hides no desk. */
+  .rr-clock {
+    top: 8px;
+    bottom: auto;
+    left: 8px;
+    width: min(196px, calc(100% - 16px));
+    padding: 6px 9px 7px;
+    border-radius: var(--r-md);
+  }
+  .rr-clock-title {
+    font-size: var(--text-xs);
+  }
+  .rr-clock-word {
+    display: none;
+  }
+  .rr-clock-short {
+    display: inline;
+  }
+  .rr-clock-timebar,
+  .rr-clock-next,
+  .rr-grade-bonus {
+    display: none;
+  }
+  .rr-clock-row {
+    margin: 3px 0 3px;
+  }
+  .rr-clock-count {
+    font-size: var(--text-xs);
+  }
+  .rr-grades {
+    gap: 2px;
+  }
+  .rr-grade-unit {
+    display: none;
+  }
+  .rr-card {
+    gap: 3px;
+    padding: 12px 14px 12px;
+  }
+  .rr-card-grade {
+    font-size: var(--text-lg);
+  }
+  .rr-card-quip {
+    display: none;
+  }
+  .rr-card-bonus {
+    margin-top: 2px;
+    font-size: var(--num-lg);
+  }
+  .rr-grade {
+    flex-direction: column;
+    gap: 0;
+    padding: 1px 4px;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+}
+
