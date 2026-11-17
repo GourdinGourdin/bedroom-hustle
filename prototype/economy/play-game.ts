@@ -55,6 +55,14 @@ gameBalance.stages.forEach((stage, n) => {
     console.log("     no purchase pays back faster than a cheaper one before it");
   }
   console.log(`     skipped: ${run.skipped.length ? run.skipped.join(", ") : "nothing"}`);
+  const long = run.purchases.filter((p) => p.wait > 180);
+  console.log(`     waits over 3:00: ${long.length ? long.map((p) => `${clock(p.wait)} before "${p.label}"`).join(", ") : "none"}`);
+  const kind = stage.signature?.kind ?? "none";
+  console.log(
+    kind === "casino" || kind === "none"
+      ? `     signature mechanic: ${kind} (not simulated)`
+      : `     signature mechanic: ${kind}, ${run.signatureUses} uses, ${money(run.signatureEarned)} of ${money(run.earned)} earned = ${((100 * run.signatureEarned) / run.earned).toFixed(1)}% of the stage's income`,
+  );
   total += run.seconds;
   summary.push(`${stage.name} ${clock(run.seconds)}`);
 });

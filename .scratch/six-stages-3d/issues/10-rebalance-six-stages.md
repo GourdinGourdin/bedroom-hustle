@@ -6,17 +6,86 @@ How the builder and simulator are run is in the `## Answer` of `.scratch/playtes
 
 **Blocked by:** 04, 05, 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Model:** Opus 5.5, medium effort
 
 Spec: `.scratch/six-stages-3d/spec.md` (stories 6, 7, 86–88)
 
-- [ ] The simulated time of each stage is within 15% of its target
-- [ ] No simulated wait between two affordable purchases exceeds 3 minutes in any stage
-- [ ] Every purchase is bought by the simulated player; none is skipped as not worth it
-- [ ] Upgrades of similar price give similar gains; no cheap upgrade beats a much dearer one
-- [ ] Each signature mechanic contributes a noticeable but minor share of a stage's income, reported per stage
-- [ ] The work is time-boxed: after a reasonable number of tuning passes, take the best fit and say plainly what was missed
-- [ ] An `## Answer` section gives the measured time per stage, the total, the share from signature mechanics, and every target missed
-- [ ] This ticket owns the balance tables' numbers and the economy tools. It does not change names, jokes or views
+- [x] The simulated time of each stage is within 15% of its target
+- [ ] No simulated wait between two affordable purchases exceeds 3 minutes in any stage — **missed** in World (3:32 final save) and Universe (5:33 final save, 3:08 before Titan); met in the other four
+- [x] Every purchase is bought by the simulated player; none is skipped as not worth it
+- [ ] Upgrades of similar price give similar gains; no cheap upgrade beats a much dearer one — **partly missed**: worst payback jump 2.1x to 3.5x in the first four stages, 6.1x in World and 4.8x in Universe
+- [x] Each signature mechanic contributes a noticeable but minor share of a stage's income, reported per stage
+- [x] The work is time-boxed: after a reasonable number of tuning passes, take the best fit and say plainly what was missed
+- [x] An `## Answer` section gives the measured time per stage, the total, the share from signature mechanics, and every target missed
+- [x] This ticket owns the balance tables' numbers and the economy tools. It does not change names, jokes or views
+
+## Answer
+
+### Measured (keen player, 4 taps/s, casino and offline earnings not simulated)
+
+| Stage | Time (target) | Off | Purchases | Longest wait | Worst payback jump | Skipped | Goal price | Signature mechanic, share of stage income |
+|---|---|---|---|---|---|---|---|---|
+| Screen | 15:00 (15:00) | 0% | 236 | 1:08 | 2.7x | nothing | $6.3M | casino, not simulated |
+| Room | 24:02 (24:00) | 0% | 276 | 2:10 | 2.1x | nothing | $620M | thread: 10 posts, **16.5%** |
+| Rat Race | 38:24 (38:24) | 0% | 391 | 2:03 | 3.5x | nothing | $8.1T | review: 12 reviews, **12.8%** |
+| Office | 61:27 (61:26) | 0% | 409 | 2:22 | 3.2x | nothing | $240T | funding: 3 rounds, **24.8%** |
+| World | 98:39 (98:18) | 0% | 1014 | **3:32** | **6.1x** | nothing | $1.6e23 | headline: 37 headlines, **6.0%** |
+| Universe | 157:32 (157:17) | 0% | 1440 | **5:33** | **4.8x** | nothing | $2.3e29 | anomaly: 15 claims, **11.5%** |
+
+**Whole game: 6h35 (395 min), target 6h33 (393 min).** At other tap rates: 0 taps/s 7h12, 2 taps/s 6h51, 6 taps/s 6h15.
+
+The share is all money the mechanic brought (bonuses, plus extra or lost income while a thread or headline was in force) divided by all money earned in the stage. The simulated policies are as the ticket says: always post threads, always accept funding, always claim anomalies, take headlines as they come (never lobby; while his market is frozen he works another), and get the middle review grade ("Meets expectations", 60 s), whatever his tapping would have earned.
+
+### Missed, plainly
+
+- **Waits over 3 minutes.** World: 3:32 saving for the goal, "Too big to regulate". Universe: 5:33 saving for the goal, and 3:08 saving for the Titan unlock. The first four stages are under 2:30.
+  Why: in a 98- or 157-minute stage the money must not run past the display (Dc = 1e33). So income can grow by only about e^1 every 5-7 minutes, and paybacks of 5-7 minutes come with that. The final save before the goal is about one payback long: the player stops buying once nothing more gets him to the goal sooner. A shorter final save meant either a stage too short, or income that ran away (1e70 and more) in the probes.
+- **Similar price, similar gain.** World: office #51 in East Asia pays back in 1:54. It is the first office after the 50th, so it works at the doubled speed; the milestone purchase itself is left out of the check, but the next one is not. North America office #46, much cheaper, took 11:32: 6.1x. Universe: 4.8x (Asteroid mining unlock vs the 20th Moon fleet). The first four stages are at 2.1-3.5x, about where the last rebalance was (2.5-2.9x).
+- **Slow paybacks mid-World: improved, not fixed.** Median paybacks through the World now run 4-7.5 min (they peaked at about 10 min before). In the Universe they run 4-8 min. Every purchase is still within one 3-minute wait in the World except the goal.
+- **Signature shares.** Office funding at 24.8% is the largest. Its "several minutes" payout (2 min) is worth a lot when income grows fast, even with an offer only every 20 minutes. The review's numbers (every 3 min, 60 s for the middle grade) are fixed by the spec and the stage test, and give 12.8%. Shares move by a few points between builds, because a bonus is paid in seconds of the income at that moment.
+
+### Fixed from the last rebalance
+
+- The Office upgrade the player skipped ("Government contract, due in 2031") is bought at 49:29; nothing is skipped in any stage.
+- World waits: the longest is now 3:32 at the goal, against 3:22 for Asia-Pacific and Latin America before. Every World unlock is now under 2:45. The goal save is the one left, see above.
+- World paybacks peak lower (about 7.5 min, was about 10).
+
+### Signature numbers set (in each stage's `balance.ts`)
+
+- Room thread: 30 s doubling (spec), cooldown 120 s, unchanged.
+- Rat Race review: unchanged (every 180 s; grades at 0/30/80 hand-finished projects; bonuses 30/60/120 s, spec).
+- Office funding: an offer every **1200 s** (was 240), open 30 s, pays **120 s** of income (was 180).
+- World headline: every **120 s** (was 150), boost **8x** for **40 s** (was 3x for 30 s), freeze **30 s** at **30%** chance (was 45 s at 40%), lobbying 20 s. One market is a small part of the income, so a boost must be big to be felt.
+- Universe anomaly: every **600 s** (was 180), claimable **20 s** (was 15), pays **180 s** of income (was 300).
+
+### What changed in the tools (`prototype/economy/`)
+
+- **`sim.ts`** plays milestones (through the rules) and each mechanic's policy, and measures each mechanic's money. The player judges purchases on his income with no mechanic in force, so a live thread or headline does not distort his paybacks. A purchase that reaches a milestone (the 10th, 25th, 50th or 100th automation) is marked. The payback-jump check leaves it out, because doubling a gig's speed is meant to be a bargain.
+- **`play-game.ts`** reports six stages. Per stage it adds the waits over 3 minutes and the mechanic's uses and share.
+- **`build.ts`** handles seven-gig stages, milestones and mechanics (the pace includes mechanic income). Each stage now has its own settings in `STAGE_SETTINGS` (`targets.ts`), replacing the old exponent search:
+  - Short stages (Screen to Office): skill exponent 5.5, automation cost growth 1.22 (was 4-4.5 and 1.15; milestones made the old engine run away), ladder from 4% to 75% of the stage.
+  - World: exponent rising from 4.5 for the first skill on the ladder to 6 for the last; ladder to 90%.
+  - Universe: exponent rising from 2.5 to 5.5; ladder to 95%.
+  - A ladder item is priced at the payback the player accepts, capped by a line rising from 60 s to 240 s (180 s for World and Universe).
+  - A new gig's first automation adds 30% of income (was 50%), which keeps unlock waits short.
+  - `--goal-only` re-prices only the goal, after a small change.
+- **`write.ts`** writes numbers past 1e21 as `4.6e22`; the old writer broke them.
+
+How to run (bundle first: Node cannot load the rules module directly):
+
+```
+npx rolldown prototype/economy/play-game.ts --file /tmp/sim.mjs --platform node && node /tmp/sim.mjs [--log] [--quick]
+npx rolldown prototype/economy/build.ts --file /tmp/build.mjs --platform node && node /tmp/build.mjs <stage id> [--goal-only] [--write]
+```
+
+A full build takes about 1 minute for a short stage and about 5 minutes for the Universe.
+
+### Time box
+
+Five passes. Pass 1 tried 36 builds (every stage × skill exponent 4.5/5.5/6.5 × automation growth 1.15/1.22) and fixed the first four stages. Passes 2-4 tried 8-12 builds each, on World and Universe only: where the ladder ends, the payback cap, and a rising exponent. Pass 5 tuned only the mechanic numbers. Then I took the best fit and stopped.
+
+### Checks
+
+`npx tsc --noEmit -p .`, `npx vitest run` (437 tests) and `npm run build` pass. No names, jokes, ids or views changed. The stage data tests pass with the new numbers.
