@@ -5,6 +5,7 @@ import { allStages } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
 import { formatIncome, formatMoney } from "./formatMoney";
 import { QualityControl } from "../scene3d";
+import { MuteButton } from "../sound";
 import { Button, ProgressBar } from "./kit";
 
 /**
@@ -76,6 +77,10 @@ export function TopBar({
           <span className="hud-goal-name">{goal.name}</span>
           <ProgressBar value={goal.progress} tone="gold" segments={20} label={`Progress to ${goal.name}`} />
         </span>
+      </div>
+
+      <div className="hud-menu hud-sound">
+        <MuteButton />
       </div>
 
       <GameMenu onReset={onReset} onRunAgain={view.gameComplete ? onRunAgain : undefined} />
