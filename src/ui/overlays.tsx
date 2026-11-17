@@ -8,6 +8,7 @@ import { Button } from "./kit";
 import { STAGE_ARRIVAL_EVENT } from "./stageArrival";
 import type { StageArrivalDetail } from "./stageArrival";
 import type { AwaySummary } from "./useGame";
+import "./endScreen.css";
 
 export interface Transition {
   /** The stage just reached. */
@@ -128,44 +129,60 @@ export function StageTransition({
 }
 
 /**
- * Shown once, when the last stage's goal is bought: the run's stats. Running
- * the simulation again starts a new run from nothing (only the run counter
- * is kept); dismissing it keeps everything and stays on the last stage.
+ * Shown once, when the last stage's goal is bought: the run's stats, over
+ * deep space, while the next simulation "boots". Running the simulation
+ * again starts a new run from nothing (only the run counter is kept);
+ * dismissing it keeps everything and stays on the last stage.
  */
 export function EndScreen({ view, onDismiss, onRunAgain }: { view: GameView; onDismiss: () => void; onRunAgain: () => void }) {
   const { stats } = view;
+  const run = view.runsCompleted + 1;
+  const byHand = stats.gigsCompleted > 0 ? Math.round((stats.handGigsCompleted / stats.gigsCompleted) * 100) : 0;
   return (
-    <div className="modal-backdrop">
-      <div className="frame frame-gold modal end" role="dialog" aria-modal="true" aria-labelledby="end-title">
-        <p className="transition-kicker">Run {view.runsCompleted + 1} complete</p>
-        <h2 id="end-title" className="modal-title">
+    <div className="modal-backdrop end-backdrop">
+      <div className="end-sky" aria-hidden="true" />
+      <div className="modal end-card" role="dialog" aria-modal="true" aria-labelledby="end-title" aria-describedby="end-text">
+        <p className="end-kicker">
+          <span className="end-badge">Run {run} complete</span>
+          {view.runsCompleted > 0 && <span className="end-runs">{view.runsCompleted} before this one</span>}
+        </p>
+        <h2 id="end-title" className="end-title">
           {view.goal.name}
         </h2>
-        <p className="modal-text">
-          From a laptop on the bed to colonies around other stars, and now a simulation of a guy learning AI in his bedroom.
-          Wait.
+        <p id="end-text" className="end-text">
+          From a laptop on the bed to colonies round other stars. The company's last purchase was a simulation of a guy
+          learning AI in his bedroom. He looks familiar.
         </p>
-        <dl className="stats">
-          <Stat label="Time played" value={formatPlayTime(stats.playedSeconds)} />
-          <Stat label="Money earned" value={formatMoney(stats.moneyEarned)} />
-          <Stat label="Gigs completed" value={stats.gigsCompleted.toLocaleString("en-US")} />
-          <Stat label="Stages finished" value={`${stats.stagesCompleted}/${view.stage.count}`} />
-          <Stat label="Casino net" value={formatSignedMoney(stats.casinoNet)} />
+        <p className="end-terminal" aria-hidden="true">
+          <span>&gt; boot simulation {run + 1}</span>
+          <span>&gt; spawn guy · bedroom · laptop on bed</span>
+          <span className="end-terminal-last">&gt; ready</span>
+        </p>
+        <dl className="end-stats">
+          <EndStat label="Time played" value={formatPlayTime(stats.playedSeconds)} />
+          <EndStat label="Money earned" value={formatMoney(stats.moneyEarned)} tone="money" />
+          <EndStat label="Gigs completed" value={stats.gigsCompleted.toLocaleString("en-US")} />
+          <EndStat label="Done by hand" value={`${stats.handGigsCompleted.toLocaleString("en-US")} · ${byHand}%`} />
+          <EndStat label="Stages finished" value={`${stats.stagesCompleted}/${view.stage.count}`} />
+          <EndStat label="Casino net" value={formatSignedMoney(stats.casinoNet)} tone={stats.casinoNet < 0 ? "loss" : "money"} />
         </dl>
-        <Button variant="primary" size="lg" onClick={onRunAgain} autoFocus>
-          Run the simulation again
-        </Button>
-        <Button size="sm" onClick={onDismiss}>
-          Keep playing this run
-        </Button>
+        <div className="end-actions">
+          <Button variant="primary" size="lg" onClick={onRunAgain} autoFocus>
+            Run the simulation again
+          </Button>
+          <Button size="sm" onClick={onDismiss}>
+            Keep playing this run
+          </Button>
+        </div>
+        <p className="end-note">Starting again resets everything except the run counter.</p>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function EndStat({ label, value, tone }: { label: string; value: string; tone?: "money" | "loss" }) {
   return (
-    <div className="stat">
+    <div className="end-stat" data-tone={tone}>
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>

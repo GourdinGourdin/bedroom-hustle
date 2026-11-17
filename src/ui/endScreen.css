@@ -1,0 +1,225 @@
+/* The end screen: the run's stats over deep space while the next simulation boots. */
+
+.modal-backdrop.end-backdrop {
+  background: radial-gradient(ellipse at 50% 30%, #1a1440 0%, #090a16 55%, #04050a 100%);
+  backdrop-filter: none;
+  overflow: hidden;
+}
+
+/* Two layers of stars drifting slowly past. */
+.end-sky {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 120px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 160px 60px, #cfe0ff, transparent),
+    radial-gradient(1px 1px at 230px 170px, rgba(255, 220, 190, 0.85), transparent),
+    radial-gradient(1px 1px at 60px 210px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(2px 2px at 280px 20px, #fff, transparent);
+  background-size: 300px 240px;
+  opacity: 0.8;
+  animation: end-drift 120s linear infinite;
+}
+
+.end-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 25% 35%, rgba(150, 90, 255, 0.18), transparent 40%),
+    radial-gradient(circle at 75% 70%, rgba(71, 224, 255, 0.12), transparent 45%);
+}
+
+@keyframes end-drift {
+  to {
+    transform: translate(150px, 120px);
+  }
+}
+
+.modal.end-card {
+  position: relative;
+  width: min(560px, 100%);
+  gap: var(--s3);
+  background: linear-gradient(180deg, #1b1d2b 0%, #14151f 100%);
+  border: 1px solid rgba(166, 139, 255, 0.28);
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+    0 0 80px -10px rgba(140, 100, 255, 0.45);
+}
+
+.end-kicker {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.end-badge {
+  padding: 3px 12px 4px;
+  border-radius: 999px;
+  font-weight: 900;
+  color: #1a1030;
+  background: linear-gradient(90deg, var(--c-violet2), var(--c-blue3));
+}
+
+.end-title {
+  margin: 0;
+  font-size: clamp(22px, 4.2vw, 30px);
+  font-weight: 900;
+  line-height: 1.12;
+  background: linear-gradient(90deg, var(--money) 0%, #ffe9a8 50%, var(--c-pink3) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+}
+
+.end-text {
+  margin: 0;
+  color: var(--text-soft);
+  text-wrap: pretty;
+}
+
+/* The next simulation booting, one line at a time. */
+.end-terminal {
+  width: 100%;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background: #07080e;
+  border: 1px solid rgba(71, 224, 255, 0.18);
+  text-align: left;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #7fe8ff;
+}
+
+.end-terminal span {
+  opacity: 0;
+  animation: end-line 300ms ease-out forwards;
+}
+
+.end-terminal span:nth-child(1) {
+  animation-delay: 400ms;
+}
+
+.end-terminal span:nth-child(2) {
+  animation-delay: 1100ms;
+}
+
+.end-terminal span:nth-child(3) {
+  animation-delay: 1900ms;
+  color: var(--income);
+}
+
+.end-terminal-last::after {
+  content: "▍";
+  margin-left: 4px;
+  animation: end-blink 1s steps(1) infinite;
+}
+
+@keyframes end-line {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes end-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.end-stats {
+  width: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+
+.end-stat {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  text-align: left;
+  min-width: 0;
+}
+
+.end-stat dt {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.end-stat dd {
+  margin: 2px 0 0;
+  font-size: var(--num-md);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.end-stat[data-tone="money"] dd {
+  color: var(--money);
+}
+
+.end-stat[data-tone="loss"] dd {
+  color: var(--danger);
+}
+
+.end-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
+.end-actions .btn-lg {
+  width: 100%;
+}
+
+.end-note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+@media (max-width: 520px) {
+  .end-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .modal.end-card {
+    padding: var(--s4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end-sky {
+    animation: none;
+  }
+
+  .end-terminal span {
+    animation: none;
+    opacity: 1;
+  }
+
+  .end-terminal-last::after {
+    animation: none;
+  }
+}
