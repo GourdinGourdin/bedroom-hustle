@@ -390,6 +390,15 @@ button {
     flex: 1 1 0;
   }
 
+  /* The money figure shrinks with the screen so a long amount never runs under the menu button. */
+  .hud-money-amount {
+    font-size: clamp(21px, 7.4vw, var(--num-xl));
+  }
+
+  .hud-money-text {
+    overflow: hidden;
+  }
+
   .hud-goal {
     order: 3;
     flex: 1 1 100%;
@@ -399,10 +408,18 @@ button {
   .hud-goal-name {
     display: block;
     font-size: var(--text-sm);
+    white-space: normal;
   }
 
   .hud-menu > .btn {
     min-height: 44px;
+  }
+}
+
+/* Very small phones: the coin goes, to leave the money figure room. */
+@media (max-width: 380px) {
+  .hud-money .hud-coin {
+    display: none;
   }
 }
 
@@ -733,6 +750,16 @@ button {
 
   .tab .icon {
     display: none;
+  }
+
+  /* Narrow tabs: the marker shrinks to a dot in the corner, clear of the title. */
+  .tab-marker {
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    font-size: 0;
+    box-shadow: 0 0 0 2px var(--surface);
   }
 }
 
