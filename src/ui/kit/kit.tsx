@@ -22,7 +22,7 @@ export interface PanelProps {
   children?: ReactNode;
 }
 
-/** A framed box with a hard pixel outline, notched corners and a bevel. */
+/** A rounded, softly shadowed box, with an optional title row. */
 export function Panel({ title, icon, aside, tone = "raised", className, children }: PanelProps) {
   return (
     <section className={classes("frame", `frame-${tone}`, "panel", className)}>
@@ -49,8 +49,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * A pixel-art key: hard outline, bevel, and a depth it sinks into when
- * pressed. Flashes briefly when clicked.
+ * A rounded button with a soft lift; it presses in slightly and flashes
+ * briefly when clicked.
  */
 export function Button({ variant = "plain", size = "md", icon, className, children, onClick, ...rest }: ButtonProps) {
   const [flash, setFlash] = useState(0);
@@ -88,9 +88,8 @@ export interface WindowProps {
 }
 
 /**
- * An application window in the game's own retro style: a title bar with an
- * icon and a close box, over a framed body. For the Screen stage's apps and
- * the casino.
+ * An application window: a title bar with an icon and a close button, over
+ * a rounded body. For the Screen stage's apps and the casino.
  */
 export function Window({ title, icon, onClose, active = true, className, children }: WindowProps) {
   return (
@@ -120,7 +119,7 @@ export interface ProgressBarProps {
   className?: string;
 }
 
-/** A sunken pixel bar, filled smoothly or in segments. */
+/** A rounded, sunken bar, filled smoothly or in segments. */
 export function ProgressBar({ value, tone = "green", segments, size = "md", label, className }: ProgressBarProps) {
   const clamped = Math.min(Math.max(value, 0), 1);
   const shown = segments ? Math.floor(clamped * segments + 1e-9) / segments : clamped;

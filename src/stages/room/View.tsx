@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import { PixelScene } from "../../art";
+import { Scene3D } from "../../scene3d";
+import { formatPayout } from "../../ui/kit";
 import type { StageViewProps } from "../types";
-import { ROOM_HEIGHT, ROOM_WIDTH, setupRoom } from "./scene";
-import type { RoomSceneData } from "./scene";
+import { ROOM_OPTIONS, setupRoom } from "./room3d";
+import type { RoomData } from "./room3d";
 
 /**
- * The Room stage's view: the bedroom in isometric pixel art. Tapping anywhere
- * in the room speeds up the gig worked by hand.
+ * The Room stage's view: the bedroom in lit low-poly 3D. Tapping anywhere in
+ * the room speeds up the gig worked by hand.
  */
 export function RoomView({ view, act, reducedMotion }: StageViewProps) {
   const ownedKey = [...view.equipment, ...view.lifestyle]
@@ -16,16 +17,18 @@ export function RoomView({ view, act, reducedMotion }: StageViewProps) {
   const agentsKey = view.gigs.map((gig) => gig.agentCount).join(",");
   const owned = useMemo(() => (ownedKey ? ownedKey.split(",") : []), [ownedKey]);
   const agents = useMemo(() => agentsKey.split(",").map(Number), [agentsKey]);
-  const data: RoomSceneData = {
-    working: view.currentGig !== null,
-    progress: view.currentGig?.progress ?? 0,
+  const gig = view.currentGig;
+  const data: RoomData = {
     owned,
     agents,
-    reducedMotion,
+    working: gig !== null,
+    progress: gig?.progress ?? 0,
+    prompt: gig?.name ?? "",
+    payout: gig ? `+${formatPayout(gig.payout)}` : "",
   };
   return (
-    <div style={{ position: "absolute", inset: 0 }} onPointerDown={() => act({ type: "tap" })}>
-      <PixelScene width={ROOM_WIDTH} height={ROOM_HEIGHT} background="var(--c-ink1)" data={data} setup={setupRoom} />
+    <div className="stage-view" onPointerDown={() => act({ type: "tap" })}>
+      <Scene3D data={data} options={ROOM_OPTIONS} setup={setupRoom} reducedMotion={reducedMotion} />
     </div>
   );
 }

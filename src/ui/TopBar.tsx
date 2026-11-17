@@ -4,6 +4,7 @@ import type { GameView } from "../rules/rules";
 import { allStages } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
 import { formatIncome, formatMoney } from "./formatMoney";
+import { QualityControl } from "../scene3d";
 import { Button, ProgressBar } from "./kit";
 
 /**
@@ -89,7 +90,7 @@ function MoneyCounter({ amount }: { amount: number }) {
   );
 }
 
-/** A small menu in the top bar: for now, wiping the save. */
+/** A small menu in the top bar: the graphics setting and wiping the save. */
 function GameMenu({ onReset }: { onReset: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -108,6 +109,8 @@ function GameMenu({ onReset }: { onReset: () => void }) {
         <div className="frame frame-raised hud-menu-pop" role="dialog" aria-label="Menu">
           {!confirming ? (
             <>
+              <QualityControl />
+              <div className="hud-menu-sep" />
               <p className="hud-menu-note">Your game saves itself in this browser.</p>
               <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
                 Reset my save
