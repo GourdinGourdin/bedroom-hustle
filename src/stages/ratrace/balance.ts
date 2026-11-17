@@ -53,4 +53,17 @@ export const balance: StageBalance = {
     { id: "principal", name: "Principal Vibes Officer", price: 410_000_000 },
     { id: "quit", name: "Quit and found your startup", price: 6_600_000_000 },
   ],
+  /**
+   * Performance review every 3 minutes of play, graded on projects finished
+   * by hand since the last one. Thresholds are first-pass; ticket 10 tunes them.
+   */
+  signature: {
+    kind: "review",
+    intervalSeconds: 180,
+    grades: [
+      { name: "Needs improvement", handGigs: 0, bonusSeconds: 30 },
+      { name: "Meets expectations", handGigs: 30, bonusSeconds: 60 },
+      { name: "Exceeds expectations", handGigs: 80, bonusSeconds: 120 },
+    ],
+  },
 };

@@ -56,4 +56,6 @@ export const balance: StageBalance = {
     { id: "star", name: "A star named after you", price: 810_000_000_000_000 },
     { id: "simulation", name: "Simulate a guy learning AI in his bedroom", price: 400_000_000_000_000_000 },
   ],
+  /** Anomaly: a signal on the star map worth 5 minutes of income if claimed in time. First-pass numbers; ticket 10 tunes them. */
+  signature: { kind: "anomaly", intervalSeconds: 180, availableSeconds: 15, payoutSeconds: 300 },
 };

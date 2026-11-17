@@ -57,4 +57,6 @@ export const balance: StageBalance = {
     { id: "ring-light", name: "Ring light for client calls", price: 1_700_000 },
     { id: "real-desk", name: "Set up a real desk", price: 5_000_000 },
   ],
+  /** The casino app on the desktop: its games and odds live in src/casino. */
+  signature: { kind: "casino" },
 };

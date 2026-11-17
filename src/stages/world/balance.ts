@@ -82,4 +82,14 @@ export const balance: StageBalance = {
     { id: "island", name: "Private island (for thinking)", price: 810_000_000_000 },
     { id: "too-big", name: "Too big to regulate", price: 28_000_000_000_000 },
   ],
+  /** Headline: a short boost or freeze of one entered market. First-pass numbers; ticket 10 tunes them. */
+  signature: {
+    kind: "headline",
+    intervalSeconds: 150,
+    boostSeconds: 30,
+    boostMultiplier: 3,
+    freezeSeconds: 45,
+    freezeChance: 0.4,
+    lobbyingPriceSeconds: 20,
+  },
 };

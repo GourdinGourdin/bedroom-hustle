@@ -50,4 +50,6 @@ export const balance: StageBalance = {
     { id: "plant", name: "Plant that is still alive", price: 11_000_000 },
     { id: "office", name: "Accept the lab's offer", price: 110_000_000 },
   ],
+  /** Thread: doubles all income for 30 seconds, then a cooldown. First-pass numbers; ticket 10 tunes them. */
+  signature: { kind: "thread", durationSeconds: 30, cooldownSeconds: 120, incomeMultiplier: 2 },
 };

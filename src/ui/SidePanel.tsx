@@ -7,6 +7,7 @@ import { itemIcon } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
 import { formatDuration, formatIncome, formatMoney, formatPayout } from "./formatMoney";
 import { Button, ProgressBar, useJustBecameTrue } from "./kit";
+import { SignatureControl } from "./SignatureControl";
 
 type TabId = "gigs" | "automation" | "upgrades" | "lifestyle";
 
@@ -39,6 +40,7 @@ export function SidePanel({ view, stage, act }: { view: GameView; stage: StageDe
 
   return (
     <aside className="side" aria-label="Things to buy">
+      <SignatureControl signature={view.signature} act={act} />
       <div className="tabs" role="tablist">
         {tabs.map((t) => (
           <button
