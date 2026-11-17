@@ -148,12 +148,12 @@ function solve(f: (x: number) => number, target: number, lo: number, hi: number,
   return hi;
 }
 
-export function build(base: StageBalance, target: number, exponent: number): StageBalance {
+export function build(base: StageBalance, target: number, exponent: number, growth = AGENT_COST_GROWTH): StageBalance {
   const slots = ladder(base);
   // The engine alone: the opening and compounding skills; the rest not yet for sale.
   let stage: StageBalance = {
     ...base,
-    agentCostGrowth: AGENT_COST_GROWTH,
+    agentCostGrowth: growth,
     skills: base.skills.map((k) => ({ ...k, costGrowth: +((1 + k.payoutBoostPerLevel) ** exponent).toFixed(4) })),
     lifestyle: base.lifestyle.map((l) => ({ ...l, price: NEVER })),
   };
@@ -220,9 +220,11 @@ if (id) {
   const base = gameBalance.stages[depth];
   if (!base) throw new Error(`No stage ${id}`);
   const fixed = process.argv.find((a) => a.startsWith("--exponent="));
+  const growthArg = process.argv.find((a) => a.startsWith("--growth="));
+  const growth = growthArg ? Number(growthArg.split("=")[1]) : AGENT_COST_GROWTH;
   const target = targetMinutes(depth) * 60;
   const { exponent, stage } = fixed
-    ? { exponent: Number(fixed.split("=")[1]), stage: build(base, target, Number(fixed.split("=")[1])) }
+    ? { exponent: Number(fixed.split("=")[1]), stage: build(base, target, Number(fixed.split("=")[1]), growth) }
     : fitStage(base, depth);
   const run = playStage(stage);
   const c = check(run);

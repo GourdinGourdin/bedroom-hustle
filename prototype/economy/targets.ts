@@ -15,7 +15,7 @@ export const AGENT_COST_GROWTH = Number(process.env.AGENT_GROWTH ?? 1.15);
 
 /** The ladder's items (gigs after the second, skills, equipment) arrive evenly between these fractions of the stage. */
 export const FIRST_ITEM_AT = 0.04;
-export const LAST_ITEM_AT = 0.75;
+export const LAST_ITEM_AT = Number(process.env.LAST_AT ?? 0.75);
 
 /** A new gig's first automation adds this share of the income the player has when it arrives. */
 export const TIER_GAIN = Number(process.env.TIER_GAIN ?? 0.3);
