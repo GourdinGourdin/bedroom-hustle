@@ -101,22 +101,22 @@ const BIOME = {
   tundra: C("#a7b994"),
   desert: C("#ecc683"),
   savanna: C("#bfc56a"),
-  rock: C("#a38c72"),
+  rock: C("#8c7861"),
   snow: C("#f3f6fb"),
   ice: C("#eaf2fb"),
 };
 
 function heightAt(lon: number, lat: number, land: boolean): number {
-  if (!land) return R * 0.975;
-  if (isAntarctica(lon, lat)) return R * (1.016 + 0.006 * hash(lon, lat));
+  if (!land) return R * 0.988;
+  if (isAntarctica(lon, lat)) return R * (1.012 + 0.004 * hash(lon, lat));
   const m = mountain(lon, lat);
-  return R * (1.011 + 0.004 * hash(lon * 3.1, lat * 1.7) + 0.05 * m);
+  return R * (1.007 + 0.003 * hash(lon * 3.1, lat * 1.7) + 0.024 * m);
 }
 
 function biome(lon: number, lat: number, m: number): THREE.Color {
   if (isAntarctica(lon, lat) || isGreenland(lon, lat) || lat > 76) return BIOME.ice;
-  if (m > 0.62) return BIOME.snow;
-  if (m > 0.32) return BIOME.rock;
+  if (m > 0.78) return BIOME.snow;
+  if (m > 0.4) return BIOME.rock;
   if (isDesert(lon, lat)) return BIOME.desert;
   const a = Math.abs(lat);
   if (lat > 64) return BIOME.tundra;
@@ -147,7 +147,7 @@ function buildTerrain(): Terrain {
       const land = isLand(lon, lat);
       v = { h: heightAt(lon, lat, land), land, lon, lat };
       cache.set(key, v);
-      if (land && hash(lon * 7.3, lat * 5.1) < 0.09) {
+      if (land && hash(lon * 7.3, lat * 5.1) < 0.05) {
         const mk = marketAt(lon, lat);
         if (mk >= 0 && mountain(lon, lat) < 0.5) lights[mk]!.push(p.clone().multiplyScalar(v.h + 0.02));
       }
@@ -261,11 +261,14 @@ function stars(): THREE.Points {
 
 /** An office tower, standing on its base; `units` makes it taller. */
 function tower(b: Builder, units: number, color: string, k: number) {
-  const h = 0.42 + 0.13 * Math.min(units - 1, 9);
-  const w = 0.22 + 0.04 * hash(k, 9);
-  b.box(-w / 2, -w / 2, -0.15, w, w, h + 0.15, mat("#dfe7f2", { rough: 0.25, metal: 0.25 }), 0.03);
-  b.box(-w / 2 - 0.012, -w / 2 - 0.012, h * 0.35, w + 0.024, w + 0.024, h * 0.5, mat("#5f8fd0", { rough: 0.15, metal: 0.5 }), 0.02);
-  b.box(-w / 2 + 0.03, -w / 2 + 0.03, h, w - 0.06, w - 0.06, 0.07, mat(color, { emissive: color, ei: 1.6 }), 0.02);
+  const h = 0.6 + 0.16 * Math.min(units - 1, 9);
+  const w = 0.34 + 0.06 * hash(k, 9);
+  const glass = mat("#24324f", { rough: 0.2, metal: 0.4 });
+  b.box(-w / 2, -w / 2, -0.2, w, w, h + 0.2, glass, 0.03);
+  // Lit window bands and a crown in the market's colour.
+  const lit = mat("#cfe3ff", { emissive: "#9cc6ff", ei: 0.9 });
+  for (let z = 0.12; z < h - 0.12; z += 0.16) b.box(-w / 2 - 0.006, -w / 2 - 0.006, z, w + 0.012, w + 0.012, 0.035, lit, 0.005);
+  b.box(-w / 2 - 0.02, -w / 2 - 0.02, h - 0.02, w + 0.04, w + 0.04, 0.1, mat(color, { emissive: color, ei: 1.8 }), 0.03);
 }
 
 /** A ring drawn as triangles in order round it, so a draw range shows a share of it. */
@@ -321,10 +324,10 @@ function buildOwned(globe: Builder, space: Builder, owned: ReadonlySet<string>, 
   }
 
   if (owned.has("cables")) {
-    const m = glow("#47e0ff", 1.8);
+    const m = glow("#47e0ff", 0.9);
     for (const c of CABLES) {
       const curve = new THREE.CatmullRomCurve3(route(c, R * 1.004));
-      globe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.035, 5, false), m), false);
+      globe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.022, 5, false), m), false);
     }
   }
 
@@ -470,10 +473,10 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   const spinB = tiltB.child();
   const space = host.root.child();
 
-  // The water: a faceted sphere; the land rises above it.
+  // The water: a smooth sphere; the faceted land rises above it.
   const water = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(R, 14),
-    new THREE.MeshStandardMaterial({ color: "#2f7fd6", roughness: 0.38, metalness: 0.08, flatShading: true }),
+    new THREE.IcosahedronGeometry(R, 24),
+    new THREE.MeshStandardMaterial({ color: "#2f7fd6", roughness: 0.5, metalness: 0.05 }),
   );
   spinB.add(water, false);
 
@@ -489,8 +492,8 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   host.root.add(stars(), false);
 
   // City lights, one set per market, shown once it is entered.
-  const lightMat = glow("#ffd27a", 3.2);
-  const lightGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
+  const lightMat = glow("#ffd27a", 2.4);
+  const lightGeo = new THREE.BoxGeometry(0.065, 0.065, 0.065);
   const cityLights = t.lights.map((pts, mi) => {
     const cities = MARKETS[mi]!.cities.map((c) => dir(...c).multiplyScalar(R * 1.03));
     const all = [...cities, ...pts];
@@ -502,7 +505,7 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     return inst;
   });
 
-  // Headline highlights: a tinted shell over the market and a beam at its hub.
+  // Headline highlights: a tinted shell over the market.
   const shellMat = new THREE.MeshBasicMaterial({ color: "#ffc94d", transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const shells = MARKETS.map((_, mi) => {
     const s = new THREE.Mesh(regionShell(t, mi), shellMat);
@@ -510,21 +513,22 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     spinB.add(s, false);
     return s;
   });
-  const beamMat = new THREE.MeshBasicMaterial({ color: "#ffc94d", transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.12, 4.5, 20, 1, true), beamMat);
-  beam.position.y = 2.25;
+  // Ripples spreading from the hub over the globe's surface.
   const beamGroup = new THREE.Group();
-  beamGroup.add(beam);
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.07, 8, 48), beamMat);
-  halo.rotation.x = Math.PI / 2;
-  halo.position.y = 0.12;
-  beamGroup.add(halo);
+  const ripples = [0, 1, 2].map(() => {
+    const m = new THREE.MeshBasicMaterial({ color: "#ffc94d", transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 64), m);
+    r.rotation.x = -Math.PI / 2;
+    r.position.y = 0.25;
+    beamGroup.add(r);
+    return r;
+  });
   beamGroup.visible = false;
   spinB.group.add(beamGroup);
 
   // The hand-worked market: a ring at its hub that fills with the deal.
-  const ringBg = new THREE.Mesh(progressRing(0.55, 0.72), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
-  const ringFg = new THREE.Mesh(progressRing(0.55, 0.72), new THREE.MeshBasicMaterial({ color: "#52e0a5", side: THREE.DoubleSide, toneMapped: false }));
+  const ringBg = new THREE.Mesh(progressRing(0.85, 1.15), new THREE.MeshBasicMaterial({ color: "#0f1322", transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  const ringFg = new THREE.Mesh(progressRing(0.85, 1.15), new THREE.MeshBasicMaterial({ color: "#52e0a5", side: THREE.DoubleSide, toneMapped: false }));
   ringFg.position.y = 0.01;
   const ring = new THREE.Group();
   ring.add(ringBg, ringFg);
@@ -635,14 +639,18 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     shells.forEach((s, i) => (s.visible = h !== null && h.market === i));
     beamGroup.visible = h !== null;
     if (h) {
-      const color = h.kind === "boost" ? "#ffc94d" : "#8fdcff";
+      const color = h.kind === "boost" ? "#ffc94d" : "#a9e6ff";
       shellMat.color.set(color);
-      beamMat.color.set(color);
       const pulse = f.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(f.t * 4);
-      shellMat.opacity = 0.32 + 0.22 * pulse;
-      beamMat.opacity = 0.35 + 0.25 * pulse;
-      standOn(beamGroup, MARKETS[h.market]!.hub, R * 1.02);
-      halo.scale.setScalar(f.reducedMotion ? 1 : 1 + 0.25 * ((f.t * 0.8) % 1));
+      shellMat.opacity = 0.42 + 0.25 * pulse;
+      standOn(beamGroup, MARKETS[h.market]!.hub, R * 1.0);
+      ripples.forEach((r, i) => {
+        const k = f.reducedMotion ? (i + 1) / 3.5 : (f.t * 0.45 + i / 3) % 1;
+        r.scale.setScalar(1.2 + k * 5);
+        const m = r.material as THREE.MeshBasicMaterial;
+        m.color.set(color);
+        m.opacity = 0.85 * (1 - k);
+      });
     }
 
     // The market worked by hand.
