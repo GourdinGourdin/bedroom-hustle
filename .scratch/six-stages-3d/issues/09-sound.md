@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 03
 
-**Status:** done (effects not yet checked by ear: the owner should listen and adjust)
+**Status:** done, sound switched off (the owner found the effects unpleasant while test sessions ran; `SOUND_ENABLED` in `src/sound/sound.ts` is `false`, which plays nothing and hides the mute button; set it to `true` to bring sound back)
 
 **Model:** Opus 5.5, medium effort
 

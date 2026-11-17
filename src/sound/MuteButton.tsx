@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
 import { Button } from "../ui/kit";
-import { isMuted, onMutedChange, setMuted } from "./sound";
+import { SOUND_ENABLED, isMuted, onMutedChange, setMuted } from "./sound";
 
-/** The top bar's sound switch. The choice is remembered apart from the save. */
+/** The top bar's sound switch, or nothing while sound is switched off. */
 export function MuteButton() {
+  return SOUND_ENABLED ? <MuteSwitch /> : null;
+}
+
+/** The switch itself. The choice is remembered apart from the save. */
+function MuteSwitch() {
   const [muted, setShown] = useState(isMuted);
   useEffect(() => onMutedChange(setShown), []);
   const label = muted ? "Turn sound on" : "Mute sound";
   return (
-    <Button size="sm" aria-label={label} aria-pressed={muted} title={label} onClick={() => setMuted(!muted)}>
-      <SpeakerGlyph muted={muted} />
-    </Button>
+    <div className="hud-menu hud-sound">
+      <Button size="sm" aria-label={label} aria-pressed={muted} title={label} onClick={() => setMuted(!muted)}>
+        <SpeakerGlyph muted={muted} />
+      </Button>
+    </div>
   );
 }
 

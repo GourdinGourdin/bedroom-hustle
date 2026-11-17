@@ -79,9 +79,7 @@ export function TopBar({
         </span>
       </div>
 
-      <div className="hud-menu hud-sound">
-        <MuteButton />
-      </div>
+      <MuteButton />
 
       <GameMenu onReset={onReset} onRunAgain={view.gameComplete ? onRunAgain : undefined} />
     </header>

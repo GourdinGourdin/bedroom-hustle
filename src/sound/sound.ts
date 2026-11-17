@@ -17,6 +17,12 @@ export type SoundEffect =
   | "reviewOkay"
   | "reviewBad";
 
+/**
+ * Sound is switched off for now, at the owner's request: no audio is ever
+ * created and the mute button is hidden. Set to true to bring it all back.
+ */
+export const SOUND_ENABLED = false;
+
 /** Where the mute choice lives in browser storage, apart from the save. */
 export const MUTE_KEY = "ai-game.muted";
 
@@ -88,14 +94,14 @@ const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
 
 /** Starts listening for the first gesture. Safe to call more than once. */
 export function installAudioUnlock(): () => void {
-  if (typeof window === "undefined") return () => {};
+  if (!SOUND_ENABLED || typeof window === "undefined") return () => {};
   GESTURES.forEach((type) => window.addEventListener(type, unlock, { capture: true }));
   return () => GESTURES.forEach((type) => window.removeEventListener(type, unlock, { capture: true }));
 }
 
 /** Plays a named effect, unless muted or no gesture has happened yet. */
 export function play(effect: SoundEffect): void {
-  if (muted || !context || !master || context.state !== "running") return;
+  if (!SOUND_ENABLED || muted || !context || !master || context.state !== "running") return;
   EFFECTS[effect](context, master, context.currentTime + 0.005);
 }
 
