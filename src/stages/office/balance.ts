@@ -3,7 +3,9 @@ import type { StageBalance } from "../../rules/rules";
 /**
  * The Office stage's economy: the startup. Contracts are the gigs, employees
  * the automation, company capabilities the skills, office infrastructure the
- * equipment, and funding rounds the lifestyle ladder, ending in the IPO.
+ * equipment, and the company's growth steps the lifestyle ladder, ending in the IPO.
+ * ("Funding round" names the stage's signature mechanic, so no step of the
+ * ladder is called one.)
  * Prices, payouts and growth rates are built by prototype/economy/build.ts
  * (ticket playtest-1/04): the stage starts from $0 and takes its target
  * length; check them with prototype/economy/play-game.ts.
@@ -21,7 +23,7 @@ export const balance: StageBalance = {
     upgrades: "Upgrades",
     skills: "Capabilities",
     equipment: "Infrastructure",
-    lifestyle: "Funding",
+    lifestyle: "Road to IPO",
   },
   tapSeconds: 0.5,
   agentCostGrowth: 1.15,
@@ -46,10 +48,10 @@ export const balance: StageBalance = {
     { id: "gpu-cluster", name: "GPU cluster that heats the office", price: 4_500_000_000, speedMultiplier: 3 },
   ],
   lifestyle: [
-    { id: "friends-family", name: "Friends-and-family round (mostly Mum)", price: 47_000_000 },
-    { id: "seed", name: "Seed round: a logo on the wall", price: 200_000_000 },
-    { id: "series-a", name: "Series A: a ping-pong table", price: 690_000_000 },
-    { id: "series-b", name: "Series B: a neon sign that says DISRUPT", price: 4_100_000_000 },
+    { id: "friends-family", name: "Incorporate (Mum is the first shareholder)", price: 47_000_000 },
+    { id: "seed", name: "A real logo on the wall", price: 200_000_000 },
+    { id: "series-a", name: "Ping-pong table (culture!)", price: 690_000_000 },
+    { id: "series-b", name: "Neon sign that says DISRUPT", price: 4_100_000_000 },
     { id: "ipo", name: "IPO", price: 66_000_000_000 },
   ],
   /** Funding round: an investor offer every few minutes. First-pass numbers; ticket 10 tunes them. */
