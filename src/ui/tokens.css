@@ -1,46 +1,46 @@
 /*
  * Design tokens: defined once, used by every component.
  *
- * Colours: the palette lives in src/art/palette.ts and is set on :root as
- * --c-<name> at startup (applyPaletteToCss). The fallbacks below are the same
- * values, so the page never flashes unstyled. Only the semantic roles below
- * should be used in components.
+ * The look (version three): soft dark slate panels with rounded corners and
+ * soft shadows, one friendly rounded font (Nunito, bundled with the game),
+ * big clear numbers. The colour names (--c-*) are kept from the pixel
+ * version so older stage code still reads them; prefer the semantic roles.
  */
 :root {
-  /* Palette fallbacks (mirrors src/art/palette.ts). */
-  --c-ink0: #0b0a14;
-  --c-ink1: #15132a;
-  --c-ink2: #1f1c3b;
-  --c-ink3: #2b2752;
-  --c-ink4: #3c376b;
-  --c-ink5: #575191;
-  --c-ink6: #7d77b5;
-  --c-paper0: #a7a3cf;
-  --c-paper1: #d4d1ee;
-  --c-paper2: #f6f3ff;
-  --c-green0: #0f3f36;
-  --c-green1: #1b7049;
-  --c-green2: #33b061;
-  --c-green3: #7fe08a;
-  --c-green4: #d0f7b4;
-  --c-gold0: #5e2e14;
-  --c-gold1: #a65a1c;
-  --c-gold2: #e8952b;
-  --c-gold3: #ffcc4d;
-  --c-gold4: #fff0a6;
-  --c-red0: #46102a;
-  --c-red1: #8f1f43;
-  --c-red2: #e0405a;
-  --c-red3: #ff8f8f;
-  --c-blue0: #112456;
-  --c-blue1: #1d4fa0;
-  --c-blue2: #3a8eea;
-  --c-blue3: #79cfff;
-  --c-blue4: #c7f1ff;
-  --c-violet1: #5b2d9e;
-  --c-violet2: #9a5cf0;
-  --c-pink2: #e8589f;
-  --c-pink3: #ffa3cc;
+  /* Neutrals, darkest to lightest: a cool slate that sits well beside the 3D rooms. */
+  --c-ink0: #0e0f14;
+  --c-ink1: #15171e;
+  --c-ink2: #1d2029;
+  --c-ink3: #262a35;
+  --c-ink4: #323745;
+  --c-ink5: #464c5e;
+  --c-ink6: #707790;
+  --c-paper0: #9ba2b8;
+  --c-paper1: #cbd0dd;
+  --c-paper2: #f4f5f9;
+  --c-green0: #0d3a2b;
+  --c-green1: #16785a;
+  --c-green2: #2fbf86;
+  --c-green3: #52e0a5;
+  --c-green4: #c8f7e2;
+  --c-gold0: #4a2f0c;
+  --c-gold1: #a8691c;
+  --c-gold2: #f0a531;
+  --c-gold3: #ffc94d;
+  --c-gold4: #ffe9a8;
+  --c-red0: #4a1424;
+  --c-red1: #9b2440;
+  --c-red2: #f0506a;
+  --c-red3: #ff97a6;
+  --c-blue0: #102552;
+  --c-blue1: #2457b8;
+  --c-blue2: #4f9dff;
+  --c-blue3: #8cc4ff;
+  --c-blue4: #d4e8ff;
+  --c-violet1: #5b3fb0;
+  --c-violet2: #a68bff;
+  --c-pink2: #ff6fa8;
+  --c-pink3: #ffa8cb;
 
   /* Roles. */
   --bg: var(--c-ink1);
@@ -48,7 +48,10 @@
   --surface: var(--c-ink2);
   --surface-hi: var(--c-ink4);
   --surface-lo: var(--c-ink1);
-  --well: var(--c-ink1);
+  --raised: var(--c-ink3);
+  --well: #13151b;
+  --hairline: rgba(255, 255, 255, 0.07);
+  --hairline-strong: rgba(255, 255, 255, 0.12);
   --outline: var(--c-ink0);
   --text: var(--c-paper2);
   --text-soft: var(--c-paper1);
@@ -57,11 +60,14 @@
   --money: var(--c-gold3);
   --money-deep: var(--c-gold2);
   --income: var(--c-green3);
-  --accent: var(--c-blue3);
+  --accent: var(--c-blue2);
   --danger: var(--c-red2);
+  --focus: var(--c-blue3);
+  /* The colour behind 3D scenes. */
+  --scene-bg: #1d1f26;
 
-  /* One frame pixel: the unit of every outline and bevel. */
-  --px: 3px;
+  /* Kept for older code: the width of a thin outline. */
+  --px: 1px;
 
   /* Spacing scale (multiples of 4). */
   --s1: 4px;
@@ -71,28 +77,41 @@
   --s5: 24px;
   --s6: 32px;
 
-  /*
-   * Type, all bundled pixel fonts:
-   * - Jersey 10 for numbers, prices, buttons and big headings: chunky, clear digits.
-   * - Pixelify Sans for names and running text.
-   * - Silkscreen for tiny all-caps labels.
-   */
-  --font-num: "Jersey 10", "Pixelify Sans", ui-monospace, monospace;
-  --font-pixel: "Pixelify Sans", ui-monospace, "Courier New", monospace;
-  --font-caps: "Silkscreen", "Pixelify Sans", ui-monospace, monospace;
-  --text-xs: 12px;
-  --text-sm: 15px;
-  --text-md: 17px;
-  --text-lg: 22px;
-  --text-xl: 30px;
-  --text-xxl: 44px;
-  /* Jersey 10 runs small: its own scale. */
-  --num-sm: 20px;
-  --num-md: 24px;
-  --num-lg: 32px;
-  --num-xl: 46px;
+  /* Corners. */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
 
-  /* Motion: stepped, like sprite animation. */
+  /* Soft shadows, from a light lift to a floating dialog. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.65), 0 8px 20px -6px rgba(0, 0, 0, 0.4);
+  /* A faint light top edge that makes panels read as raised. */
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /*
+   * Type: one rounded font, Nunito, bundled with the game. The older names
+   * (--font-num, --font-pixel, --font-caps) now point at it too.
+   */
+  --font-ui: "Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --font-num: var(--font-ui);
+  --font-pixel: var(--font-ui);
+  --font-caps: var(--font-ui);
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-xxl: 40px;
+  /* Numbers: heavy weight, tabular digits. */
+  --num-sm: 15px;
+  --num-md: 20px;
+  --num-lg: 26px;
+  --num-xl: 38px;
+
+  /* Motion. */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --step-fast: 120ms;
   --step: 220ms;
 
@@ -103,39 +122,29 @@
 
 @media (max-width: 860px) {
   :root {
-    --px: 2px;
     --topbar-h: 64px;
     --text-xl: 24px;
-    --text-xxl: 34px;
-    --num-lg: 28px;
-    --num-xl: 38px;
+    --text-xxl: 32px;
+    --num-lg: 22px;
+    --num-xl: 30px;
   }
 }
 
-/* The outlined, notched-corner, bevelled frame every panel, button and window uses. */
+/* A raised panel: rounded, softly shadowed. Every panel, button and window builds on it. */
 .frame {
   --frame-bg: var(--surface);
-  --frame-hi: var(--surface-hi);
-  --frame-lo: var(--surface-lo);
-  --frame-line: var(--outline);
   background: var(--frame-bg);
-  box-shadow:
-    0 calc(var(--px) * -1) 0 0 var(--frame-line),
-    0 var(--px) 0 0 var(--frame-line),
-    calc(var(--px) * -1) 0 0 0 var(--frame-line),
-    var(--px) 0 0 0 var(--frame-line),
-    inset var(--px) var(--px) 0 0 var(--frame-hi),
-    inset calc(var(--px) * -1) calc(var(--px) * -1) 0 0 var(--frame-lo);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-md), var(--edge);
 }
 
 .frame-inset {
   --frame-bg: var(--well);
-  --frame-hi: var(--c-ink0);
-  --frame-lo: var(--c-ink3);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .frame-gold {
-  --frame-bg: var(--c-ink3);
-  --frame-hi: var(--c-gold3);
-  --frame-lo: var(--c-gold1);
+  --frame-bg: color-mix(in srgb, var(--c-gold2) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--c-gold3) 45%, transparent);
 }

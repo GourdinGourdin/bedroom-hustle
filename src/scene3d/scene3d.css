@@ -1,0 +1,96 @@
+/* The 3D view's box, its overlay and the kit's labels. Uses the shell's tokens. */
+
+.scene3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.scene3d-box {
+  position: absolute;
+  inset: 0;
+}
+
+.scene3d-canvas {
+  touch-action: manipulation;
+}
+
+.scene3d-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* A chip pinned to a point in the scene: counters, name tags. */
+.scene3d-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 10px 4px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(6px);
+}
+
+/* --- The graphics setting --------------------------------------------------- */
+
+.quality-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.quality-caption {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.quality-now {
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.quality-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-md);
+  background: var(--well);
+}
+
+.quality-opt {
+  flex: 1;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: calc(var(--r-md) - 3px);
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.quality-opt:hover {
+  color: var(--text);
+}
+
+.quality-opt[aria-checked="true"] {
+  background: var(--surface-hi);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.quality-opt:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
