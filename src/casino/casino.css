@@ -1103,6 +1103,18 @@
   }
 }
 
+@container casino (max-width: 330px) {
+  .casino-name {
+    font-size: 17px;
+  }
+  .casino-marquee .casino-chip {
+    display: none;
+  }
+  .casino-bar {
+    gap: 6px;
+  }
+}
+
 /* Narrow windows: the readout goes under the wheel as one row. */
 @container casino (max-width: 340px) {
   .casino-wheel-area {

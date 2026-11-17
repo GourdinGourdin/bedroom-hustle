@@ -227,3 +227,54 @@
   }
 }
 
+
+/* Phones: a compact pill in the corner, so the room stays in view. */
+@media (max-width: 860px) {
+  .room-thread {
+    left: var(--s2);
+    bottom: var(--s2);
+    width: auto;
+    max-width: calc(100% - var(--s4));
+    gap: 4px;
+  }
+
+  .room-thread-btn {
+    gap: var(--s2);
+    padding: 5px 12px 5px 5px;
+    border-radius: 999px;
+  }
+
+  .room-thread-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+  }
+
+  .room-thread-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .room-thread-title {
+    font-size: var(--text-sm);
+  }
+
+  .room-thread-sub {
+    font-size: 11.5px;
+  }
+
+  .room-thread-mult {
+    padding: 1px 8px;
+    font-size: var(--num-sm);
+  }
+
+  .room-thread-bar {
+    height: 4px;
+    margin: 0 14px;
+  }
+
+  .room-notif-chip {
+    padding: 2px 8px 3px;
+    font-size: 11px;
+  }
+}

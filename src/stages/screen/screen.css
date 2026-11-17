@@ -1695,10 +1695,11 @@
     font-size: var(--text-sm);
   }
 
+  /* The casino takes the whole desktop, over the icons. */
   .screen-casino {
     top: 0;
-    left: 0;
-    width: 100%;
+    left: calc(var(--icons-w) * -1);
+    width: calc(100% + var(--icons-w));
     max-height: 100%;
   }
 
@@ -1729,5 +1730,43 @@
 
   .screen-suggestion {
     padding: 6px 10px;
+  }
+}
+
+/* Laptop-height desktops: tighter widgets so the whole column fits. */
+@container screen (max-height: 720px) {
+  .screen-widgets {
+    gap: var(--s2);
+  }
+
+  .screen-sticky {
+    padding: 14px 12px 10px;
+  }
+
+  .screen-sticky-list {
+    gap: 3px;
+    margin-bottom: 6px;
+  }
+
+  .screen-widget {
+    padding: 8px 10px 9px;
+  }
+
+  .screen-widget-title {
+    margin-bottom: 5px;
+  }
+
+  .screen-mug-art svg {
+    width: 38px;
+    height: 35px;
+  }
+
+  .screen-music-time,
+  .screen-cam-caption {
+    display: none;
+  }
+
+  .screen-cam {
+    height: 66px;
   }
 }
