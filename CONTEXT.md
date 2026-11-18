@@ -1,4 +1,4 @@
-# AI Game
+# AI Hustle
 
 An idle game about a guy who learns to use AI, starts by doing the work by hand, and gradually automates himself into running a global AI company.
 
