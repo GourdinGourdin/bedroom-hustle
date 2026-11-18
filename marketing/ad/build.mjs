@@ -141,7 +141,7 @@ function shotFilter(format, s) {
     if (look === "card") return `[0:v]scale=${W}:${H},boxblur=20:2,eq=brightness=-0.42:saturation=0.8,${tail}[out]`;
   }
   // 9:16: blurred backdrop, the HUD (stage and money) on top, the gameplay box below.
-  const bg = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=28:2,eq=brightness=-0.32:saturation=0.85`;
+  const bg = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=28:2,eq=brightness=-0.42:saturation=0.75`;
   if (look === "card") return `[0:v]${bg},${tail}[out]`;
   if (look === "hud") {
     const [, , hw, hh] = crop("hud");
@@ -175,7 +175,8 @@ function renderShots(format) {
   for (const s of shots) {
     const file = join(dir, `${s.id}.mp4`);
     ff(
-      ["-ss", String(s.in), "-t", String(s.dur), "-i", join(work, "clips", `${s.clip}.mp4`),
+      // Read a little past the shot and keep exactly its frames, so the shots add up to the timeline.
+      ["-ss", String(s.in), "-t", String(s.dur + 0.5), "-i", join(work, "clips", `${s.clip}.mp4`),
         "-filter_complex", shotFilter(format, s), "-map", "[out]", "-frames:v", String(Math.round(s.dur * FPS)),
         "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "12", file],
       s.id,
@@ -186,6 +187,11 @@ function renderShots(format) {
   writeFileSync(list, files.map((f) => `file '${f}'`).join("\n"));
   const joined = join(dir, "joined.mp4");
   ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", joined], "concat");
+  // The picture must stay in step with the voice and captions: check the frame count.
+  const probe = spawnSync(ffmpegPath, ["-hide_banner", "-i", joined, "-map", "0:v", "-c", "copy", "-f", "null", "-"], { encoding: "utf8" });
+  const frames = Number([...probe.stderr.matchAll(/frame=\s*(\d+)/g)].pop()?.[1]);
+  const expected = shots.reduce((n, s) => n + Math.round(s.dur * FPS), 0);
+  if (frames !== expected) throw new Error(`joined video has ${frames} frames, the timeline ${expected}`);
   return joined;
 }
 
@@ -247,7 +253,7 @@ function finish(format, joined, items, audio) {
       g += `[${n}:v]format=rgba,fade=t=in:st=${a}:d=${it.fadeIn}:alpha=1[f${n}];`;
       src = `[f${n}]`;
     }
-    g += `[${last}]${src}overlay=0:0:enable='between(t,${a},${b})'[o${n}];`;
+    g += `[${last}]${src}overlay=0:0:enable='gte(t,${a})*lt(t,${b})'[o${n}];`;
     last = `o${n}`;
   });
   g += `[${last}]format=yuv420p[vout]`;

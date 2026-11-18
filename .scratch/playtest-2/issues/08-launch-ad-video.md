@@ -9,18 +9,18 @@ Tools: record real gameplay of the deployed game with a scripted browser (crafte
 
 **Blocked by:** 01–07 merged and deployed
 
-**Status:** ready-for-agent (starts once 01–07 are merged and deployed)
+**Status:** done
 
 **Model:** Opus 5.5, high effort
 
 Owner's words: "create a video of approximately 1min to 1min30, using the best tools you can find (voice, video generation), to be the marketing ad for the game, displaying each stage … using real gameplay video for the game and dynamic advertising strategies".
 
-- [ ] Research summary of what makes game ads work, with sources, and the choices it led to
-- [ ] Script and storyboard written in this ticket before recording
-- [ ] Every stage appears, from real gameplay of the deployed game
-- [ ] Voice-over by Kokoro (local); background music chill and quiet, never covering the voice
-- [ ] Captions readable with sound off; logo and URL on the closing card
-- [ ] 16:9 master and 9:16 vertical cut, 60–90 s, saved in the repo's `marketing/` folder
+- [x] Research summary of what makes game ads work, with sources, and the choices it led to
+- [x] Script and storyboard written in this ticket before recording
+- [x] Every stage appears, from real gameplay of the deployed game
+- [x] Voice-over by Kokoro (local); background music chill and quiet, never covering the voice
+- [x] Captions readable with sound off; logo and URL on the closing card
+- [x] 16:9 master and 9:16 vertical cut, 60–90 s, saved in the repo's `marketing/` folder
 
 ## Comments
 
@@ -75,3 +75,25 @@ Screen from $0 (one gig) and lightly bought ($46K, 3 gigs, a few prompts, one co
 | 58.5–64.7 | Closing card | Logo, line, URL over the blurred star map | "AI Hustle. Free to play, right in your browser. Start your hustle now." | Logo · "Learn AI. Automate everything. Own space." · bedroom-hustle.vercel.app · "Free · plays in your browser · no sign-up" |
 
 Music cues: groove from the first frame; dips under each line; comes up for the roulette result, the stage cards, the anomaly and the montage; fades under the closing line.
+
+### Done (session p2-08)
+
+**Files** (not committed; `marketing/out/` is git-ignored, remade with `node ad/build.mjs`):
+- `marketing/out/ai-hustle-ad-16x9.mp4`: 1920×1080, 30 fps, 64.7 s, H.264 + AAC 48 kHz.
+- `marketing/out/ai-hustle-ad-9x16.mp4`: 1080×1920, 30 fps, 64.7 s, same sound.
+
+**How it was made** (all local and free; build scripts committed in `marketing/`, see `marketing/README.md`):
+- Gameplay recorded from the deployed game (https://bedroom-hustle.vercel.app) by a scripted Playwright Chromium at 1920×1080 with GPU rendering, through Chrome's own screencast at about 60 fps (Playwright's built-in recorder is too low quality for 1080p). Saves built with the game's own rules module through the local dev server, then put into the deployed page's `ai-game.save` before load. Nine shots, all real clicks.
+- The 9:16 cut is a deliberate reframe of the same recordings, not a phone-layout recording: on a phone the game's view is only the top third, so the vertical cut puts the stage view (or the casino, the Claude window, the end screen) in the middle, the stage-and-money HUD above it, captions below it, over a blurred copy of the shot; the bottom fifth and the right edge stay clear for the platforms' buttons.
+- Voice: Kokoro-82M (Apache-2.0 open weights) run locally in a Python 3.12 virtual environment, voice `af_heart`, speed 1.08. espeak-ng is not installed and was not needed: every word, including AI, OmniMind and IPO, is pronounced correctly by Kokoro's own dictionary.
+- Music: the game's own lo-fi score and synth from `src/sound`, rendered offline (OfflineAudioContext) in the browser; started at bar 8, about 11–16 dB under the voice, ducked by a sidechain compressor and rising about 7 dB in the gaps.
+- Edit: ffmpeg (from the `ffmpeg-static` npm package); captions, headlines, stage tags, logo and closing card drawn as PNGs in the game's own Nunito font and colours (`marketing/ad/overlay.html`).
+- Loudness, both files: −14.2 LUFS integrated, −1.3 dBTP true peak, LRA 6.3.
+
+**Review:** four passes over frames every 2–3 s, plus close-ups. Fixed along the way: the "$0" hook headline while the HUD already showed $4; the Universe stage card and the end screen too small in 16:9 (punched in) and then covered by captions (reframed); stage tags covering the HUD in 9:16; a caption-fitting bug that shrank "NUMBER GO UP" in 9:16; captions moved off the right-hand button column in 9:16; each shot one frame short, which let the picture drift up to 0.8 s ahead of voice and captions by the end (the build now checks the frame count); a one-frame caption overlap at boundaries; ducking softened (it pumped the music by 13 dB).
+
+**Not done / limits:**
+- No one has listened to it: I measured levels and timings, but could not hear the voice's naturalness or the mix. Worth a listen before posting.
+- Length is 64.7 s, inside 60–90 s but at the short end; the studies favour 15–30 s, so a 15–20 s cut-down (hook, brand, two stages, closing card) would be a cheap next variant.
+- The deployed game was assumed to match `main` after 01–07; the recordings show the 01–07 features (logo, casino, walls, landmarks, Universe upgrades and zoom).
+- No game code changed; nothing was blocking.

@@ -36,7 +36,8 @@
   }
   .sub .hl { color: var(--gold); }
   [data-f="h"] .sub { bottom: 88px; font-size: 76px; }
-  [data-f="v"] .sub { top: 1318px; font-size: 84px; white-space: normal; width: 960px; }
+  /* Kept left of the platforms' button column on the right. */
+  [data-f="v"] .sub { top: 1318px; left: 480px; font-size: 80px; white-space: normal; width: 820px; }
 
   /* A big moment: a number or a short line, centred high. */
   .headline {
@@ -50,7 +51,7 @@
   [data-f="h"] .headline { top: 330px; font-size: 150px; }
   [data-f="v"] .headline { top: 560px; font-size: 128px; }
   [data-f="h"] .headline.small { font-size: 104px; top: 360px; }
-  [data-f="v"] .headline.small { font-size: 92px; white-space: normal; width: 1000px; }
+  [data-f="v"] .headline.small { font-size: 92px; top: 600px; }
 
   /* The stage tag: a pill naming the stage, like the game's own chips. */
   .tag {
@@ -63,7 +64,7 @@
   }
   .tag b { color: var(--gold); }
   [data-f="h"] .tag { top: 128px; font-size: 46px; }
-  [data-f="v"] .tag { top: 236px; font-size: 50px; }
+  [data-f="v"] .tag { top: 372px; font-size: 50px; }
 
   /* The logo: mark and wordmark, as in the game's top bar. */
   .logo { display: inline-flex; align-items: center; gap: 0.32em; font-weight: 950; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
