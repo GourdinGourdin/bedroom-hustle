@@ -8,9 +8,11 @@
  */
 import * as THREE from "three";
 import { Builder, COLORS, GIG_COLORS, Rebuildable, glow, mat } from "../../scene3d";
-import type { FrameInfo, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
-import { CABLES, MARKETS, PLACES, isAntarctica, isDesert, isGreenland, isLand, marketAt, mountain } from "./geo";
+import type { SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
+import { CABLES, MARKETS, isAntarctica, isDesert, isGreenland, isLand, marketAt, mountain } from "./geo";
 import type { LonLat } from "./geo";
+import { LANDMARKS } from "./landmarks";
+import type { Landmark, Tick } from "./landmarks";
 
 /** One market as the globe shows it, in gig order. */
 export interface GlobeMarket {
@@ -226,6 +228,52 @@ function regionShell(t: Terrain, market: number): THREE.BufferGeometry {
   return g;
 }
 
+/** The sea's colours: deep water, and the lighter shallows along the coasts. */
+const DEEP = C("#2c78d2");
+const SHALLOW = C("#4cc9dc");
+
+let waterCache: THREE.BufferGeometry | null = null;
+
+/**
+ * The water sphere, coloured by how near land each point is, so every coast
+ * has a ring of shallows. Built once per visit like the terrain.
+ */
+function waterGeometry(): THREE.BufferGeometry {
+  if (waterCache) return waterCache;
+  const g = new THREE.IcosahedronGeometry(R, 28);
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
+  const colors = new Float32Array(pos.count * 3);
+  const seen = new Map<string, number>();
+  const p = new THREE.Vector3();
+  const col = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).normalize();
+    const key = `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`;
+    let near = seen.get(key);
+    if (near === undefined) {
+      const lat = Math.asin(p.y) / DEG;
+      const lon = Math.atan2(p.x, p.z) / DEG;
+      const squeeze = 1 / Math.max(0.25, Math.cos(lat * DEG));
+      let hits = 0;
+      let weight = 0;
+      for (const [d, w] of [[1.6, 2], [3.4, 1]] as const) {
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          if (isLand(lon + Math.cos(a) * d * squeeze, lat + Math.sin(a) * d)) hits += w;
+          weight += w;
+        }
+      }
+      near = Math.min(1, (hits / weight) * 2.2);
+      seen.set(key, near);
+    }
+    col.copy(DEEP).lerp(SHALLOW, near);
+    colors.set([col.r, col.g, col.b], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  waterCache = g;
+  return g;
+}
+
 // ------------------------------------------------------------------ the sky
 
 function atmosphere(): THREE.Mesh {
@@ -307,146 +355,179 @@ function route(points: readonly LonLat[], radius: number): THREE.Vector3[] {
   return out;
 }
 
-type Tick = (fn: (f: FrameInfo) => void) => void;
+/** Below this view width, in CSS pixels, landmarks go without their labels. */
+const LABEL_MIN_WIDTH = 480;
+/** How long a new purchase takes to arrive, in seconds. */
+const ARRIVAL_SECONDS = 1.2;
+/** How long the globe holds a new landmark in view, in seconds. */
+const ARRIVAL_HOLD = 6;
+/** How far below the middle a new landmark sits while the globe faces it, in degrees (so it is seen a little from the side). */
+const ARRIVAL_DROP = 20;
 
-/** The equipment and landmarks, rebuilt on a purchase. Spinning ones go in `globe`, orbiting ones in `space`. */
-function buildOwned(globe: Builder, space: Builder, owned: ReadonlySet<string>, onFrame: Tick) {
-  const surface = (at: LonLat, lift = 0, turn = 0) => {
-    const b = new Builder();
-    standOn(b.group, at, R * 1.012 + lift, turn);
-    globe.add(b.group);
-    return b;
+function easeOutBack(k: number): number {
+  const c1 = 1.6;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+}
+
+/**
+ * Animates a purchase's arrival: `body` springs up from nothing, and a gold
+ * ring spreads over the ground of `site` when given. With reduced motion it
+ * fades in instead (its materials are swapped for fading copies meanwhile).
+ */
+function arrive(body: THREE.Object3D, onFrame: Tick, site: Builder | null) {
+  let ring: THREE.Mesh | null = null;
+  let ringMat: THREE.MeshBasicMaterial | null = null;
+  if (site) {
+    ringMat = new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 56), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    site.add(ring, false);
+  }
+  body.scale.setScalar(0.001);
+  let t0 = -1;
+  let done = false;
+  type Fade = { mesh: THREE.Mesh; was: THREE.Material | THREE.Material[]; copies: { m: THREE.Material; base: number }[] };
+  let fades: Fade[] | null = null;
+  const unfade = () => {
+    for (const fd of fades ?? []) {
+      fd.mesh.material = fd.was;
+      fd.copies.forEach((c) => c.m.dispose());
+    }
+    fades = null;
   };
-
-  if (owned.has("datacentre")) {
-    const b = surface(PLACES.datacentre);
-    b.box(-0.45, -0.25, 0, 0.9, 0.5, 0.32, mat(COLORS.plastic, { rough: 0.4 }), 0.05);
-    b.box(-0.42, 0.25, 0.08, 0.84, 0.02, 0.08, glow("#47e0ff", 2.5), 0.01);
-    for (let i = 0; i < 3; i++) b.cyl(-0.28 + i * 0.28, 0, 0.32, 0.08, 0.08, mat(COLORS.steel, { metal: 0.6, rough: 0.3 }), 12);
-  }
-
-  if (owned.has("cables")) {
-    const m = glow("#47e0ff", 0.9);
-    for (const c of CABLES) {
-      const curve = new THREE.CatmullRomCurve3(route(c, R * 1.004));
-      globe.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.022, 5, false), m), false);
+  onFrame((f) => {
+    if (done) return;
+    if (t0 < 0) t0 = f.t;
+    const k = Math.min(1, (f.t - t0) / ARRIVAL_SECONDS);
+    if (k >= 1) {
+      done = true;
+      body.scale.setScalar(1);
+      if (ring) ring.visible = false;
+      unfade();
+      return;
     }
-  }
-
-  if (owned.has("satellites")) {
-    const orbits = [
-      { tilt: 0.5, turn: 0.2, r: R * 1.32, n: 2, speed: 0.16 },
-      { tilt: -0.75, turn: 1.4, r: R * 1.38, n: 2, speed: -0.12 },
-      { tilt: 1.15, turn: 2.6, r: R * 1.26, n: 2, speed: 0.2 },
-    ];
-    for (const o of orbits) {
-      const plane = new THREE.Group();
-      plane.rotation.set(o.tilt, o.turn, 0);
-      space.group.add(plane);
-      const line = new THREE.Mesh(
-        new THREE.TorusGeometry(o.r, 0.012, 4, 160),
-        new THREE.MeshBasicMaterial({ color: "#8fb8ff", transparent: true, opacity: 0.28, depthWrite: false }),
-      );
-      line.rotation.x = Math.PI / 2;
-      plane.add(line);
-      const spinner = new THREE.Group();
-      plane.add(spinner);
-      for (let i = 0; i < o.n; i++) {
-        const sb = new Builder();
-        const a = (i / o.n) * Math.PI * 2;
-        sb.group.position.set(Math.cos(a) * o.r, 0, Math.sin(a) * o.r);
-        sb.group.rotation.y = -a;
-        sb.box(-0.13, -0.13, -0.13, 0.26, 0.26, 0.26, mat(COLORS.brass, { metal: 0.8, rough: 0.3 }), 0.03);
-        const panel = mat("#2a4da8", { metal: 0.4, rough: 0.25, emissive: "#16306e", ei: 0.6 });
-        sb.box(-0.06, 0.15, -0.09, 0.12, 0.62, 0.18, panel, 0.01);
-        sb.box(-0.06, -0.77, -0.09, 0.12, 0.62, 0.18, panel, 0.01);
-        sb.sphere(0, 0, 0.17, 0.05, glow("#ff6fa8", 3), 8);
-        spinner.add(sb.group);
+    if (f.reducedMotion) {
+      body.scale.setScalar(1);
+      if (ring) ring.visible = false;
+      if (!fades) {
+        const list: Fade[] = [];
+        body.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const was = mesh.material;
+          const copies = (Array.isArray(was) ? was : [was]).map((m) => {
+            const c = m.clone();
+            c.userData = {};
+            c.transparent = true;
+            return { m: c, base: m.opacity };
+          });
+          mesh.material = Array.isArray(was) ? copies.map((c) => c.m) : copies[0]!.m;
+          list.push({ mesh, was, copies });
+        });
+        fades = list;
       }
-      onFrame((f) => {
-        if (!f.reducedMotion) spinner.rotation.y += f.dt * o.speed;
-      });
+      for (const fd of fades) for (const c of fd.copies) c.m.opacity = c.base * k;
+    } else {
+      body.scale.setScalar(Math.max(0.001, easeOutBack(k)));
+      if (ring && ringMat) {
+        ring.scale.setScalar(0.8 + k * 2.6);
+        ringMat.opacity = 0.9 * (1 - k);
+      }
     }
-  }
+  });
+}
 
-  if (owned.has("reactor")) {
-    const b = surface(PLACES.reactor);
-    const concrete = mat("#e4e1da", { rough: 0.85 });
-    b.lathe(-0.25, 0, 0, [[0.36, 0], [0.27, 0.35], [0.24, 0.55], [0.28, 0.8], [0.25, 0.8], [0, 0.8]], concrete, 24);
-    b.sphere(0.3, 0.12, 0.05, 0.2, mat("#c9ccd6", { rough: 0.5 }), 16);
-    b.cyl(0.3, 0.12, -0.15, 0.2, 0.2, mat("#c9ccd6", { rough: 0.5 }), 16);
-    const puffs: THREE.Mesh[] = [];
-    const steam = new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.7, roughness: 1 });
-    for (let i = 0; i < 4; i++) puffs.push(b.sphere(-0.25, 0, 0.9 + i * 0.22, 0.16, steam, 10));
+/** Undersea cables: glowing lines between the coasts, with pulses of data running along them. */
+function buildCables(b: Builder, onFrame: Tick) {
+  const m = glow("#47e0ff", 1.3);
+  const pulse = glow("#e8fbff", 3);
+  const station = glow("#47e0ff", 2);
+  const pulses: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; k: number }[] = [];
+  CABLES.forEach((c, ci) => {
+    const curve = new THREE.CatmullRomCurve3(route(c, R * 1.004));
+    b.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.035, 5, false), m), false);
+    for (const end of [c[0]!, c[c.length - 1]!]) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), station);
+      s.position.copy(dir(...end).multiplyScalar(R * 1.006));
+      b.add(s, false);
+    }
+    for (let i = 0; i < 2; i++) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), pulse);
+      b.add(mesh, false);
+      pulses.push({ mesh, curve, k: i / 2 + hash(ci, 4) * 0.5 });
+    }
+  });
+  onFrame((f) => {
+    for (const p of pulses) {
+      const t = f.reducedMotion ? p.k % 1 : (f.t * 0.12 + p.k) % 1;
+      p.curve.getPointAt(t, p.mesh.position);
+    }
+  });
+}
+
+/** The satellite constellation: three tilted orbits, two satellites each. */
+function buildSatellites(space: Builder, onFrame: Tick) {
+  const orbits = [
+    { tilt: 0.5, turn: 0.2, r: R * 1.32, n: 2, speed: 0.16 },
+    { tilt: -0.75, turn: 1.4, r: R * 1.38, n: 2, speed: -0.12 },
+    { tilt: 1.15, turn: 2.6, r: R * 1.26, n: 2, speed: 0.2 },
+  ];
+  for (const o of orbits) {
+    const plane = new THREE.Group();
+    plane.rotation.set(o.tilt, o.turn, 0);
+    space.group.add(plane);
+    const line = new THREE.Mesh(
+      new THREE.TorusGeometry(o.r, 0.012, 4, 160),
+      new THREE.MeshBasicMaterial({ color: "#8fb8ff", transparent: true, opacity: 0.28, depthWrite: false }),
+    );
+    line.rotation.x = Math.PI / 2;
+    plane.add(line);
+    const spinner = new THREE.Group();
+    plane.add(spinner);
+    for (let i = 0; i < o.n; i++) {
+      const sb = new Builder();
+      const a = (i / o.n) * Math.PI * 2;
+      sb.group.position.set(Math.cos(a) * o.r, 0, Math.sin(a) * o.r);
+      sb.group.rotation.y = -a;
+      sb.box(-0.13, -0.13, -0.13, 0.26, 0.26, 0.26, mat(COLORS.brass, { metal: 0.8, rough: 0.3 }), 0.03);
+      const panel = mat("#2a4da8", { metal: 0.4, rough: 0.25, emissive: "#16306e", ei: 0.6 });
+      sb.box(-0.06, 0.15, -0.09, 0.12, 0.62, 0.18, panel, 0.01);
+      sb.box(-0.06, -0.77, -0.09, 0.12, 0.62, 0.18, panel, 0.01);
+      sb.sphere(0, 0, 0.17, 0.05, glow("#ff6fa8", 3), 8);
+      spinner.add(sb.group);
+    }
     onFrame((f) => {
-      puffs.forEach((p, i) => {
-        const t = f.reducedMotion ? i / 4 : (f.t * 0.35 + i / 4) % 1;
-        p.position.y = 0.85 + t * 0.9;
-        p.scale.setScalar(0.7 + t * 1.2);
-      });
-      steam.opacity = 0.65;
+      if (!f.reducedMotion) spinner.rotation.y += f.dt * o.speed;
     });
   }
+}
 
-  if (owned.has("hq")) {
-    const b = surface(PLACES.hq);
-    b.box(-0.22, -0.22, -0.1, 0.44, 0.44, 1.45, mat("#6aa7e8", { rough: 0.12, metal: 0.55 }), 0.04);
-    b.box(-0.25, -0.25, 1.35, 0.5, 0.5, 0.12, mat(COLORS.gold, { metal: 0.85, rough: 0.25 }), 0.03);
-    b.cyl(0, 0, 1.47, 0.03, 0.4, mat(COLORS.steel, { metal: 0.8, rough: 0.3 }), 8);
-    b.sphere(0, 0, 1.9, 0.07, glow("#ff4d6d", 3), 10);
+/** "Too big to regulate": a gold halo round the whole globe. */
+function buildHalo(space: Builder, onFrame: Tick) {
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(R * 1.2, 0.12, 8, 200), glow(COLORS.gold, 1.6));
+  halo.rotation.x = Math.PI / 2 - 0.35;
+  space.add(halo, false);
+  const beads: THREE.Mesh[] = [];
+  const bead = glow("#fff1c2", 2.6);
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), bead);
+    halo.add(m);
+    beads.push(m);
   }
-
-  if (owned.has("campus")) {
-    const b = surface(PLACES.campus);
-    b.cyl(0, 0, -0.12, 0.62, 0.14, mat("#7ed07a"), 32);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 8, 40), mat("#f2f4f7", { rough: 0.35 }));
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.1;
-    b.add(ring);
-    const slide: [number, number, number][] = [];
-    for (let i = 0; i <= 24; i++) {
-      const a = i * 0.45;
-      slide.push([Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0.75 - i * 0.025]);
-    }
-    b.tube(slide, 0.045, mat(COLORS.pink, { rough: 0.4 }), 60);
-    b.cyl(0, 0, 0, 0.04, 0.8, mat(COLORS.steel), 8);
-  }
-
-  if (owned.has("yacht")) {
-    const b = new Builder();
-    standOn(b.group, PLACES.yacht, R * 1.0, 0.6);
-    globe.add(b.group);
-    const hull = mat("#f7f8fb", { rough: 0.3 });
-    b.box(-0.55, -0.17, -0.06, 1.1, 0.34, 0.18, hull, 0.08);
-    b.lathe(0.55, 0, -0.06, [[0, 0], [0.17, 0], [0.17, 0.18], [0, 0.18]], hull, 3);
-    b.box(-0.35, -0.12, 0.12, 0.55, 0.24, 0.13, mat("#1e2a44", { rough: 0.2, metal: 0.3 }), 0.04);
-    b.box(-0.3, -0.1, 0.25, 0.35, 0.2, 0.08, hull, 0.03);
-    b.cyl(-0.47, 0, 0.12, 0.09, 0.02, mat(COLORS.gold, { metal: 0.6 }), 16);
-    const bob = b.group.position.clone();
-    const n = bob.clone().normalize();
-    onFrame((f) => {
-      if (f.reducedMotion) return;
-      b.group.position.copy(bob).addScaledVector(n, Math.sin(f.t * 1.6) * 0.025);
+  onFrame((f) => {
+    beads.forEach((m, i) => {
+      const a = (i / beads.length) * Math.PI * 2 + (f.reducedMotion ? 0 : f.t * 0.05);
+      m.position.set(Math.cos(a) * R * 1.2, Math.sin(a) * R * 1.2, 0);
+      m.rotation.z = a;
     });
-  }
+  });
+}
 
-  if (owned.has("island")) {
-    const b = surface(PLACES.island, -0.13);
-    b.lathe(0, 0, 0, [[0, 0.22], [0.42, 0.14], [0.55, 0.02], [0.6, -0.1], [0, -0.1]], mat("#f1d79a"), 20);
-    b.tube([[0.05, 0, 0.15], [0.08, 0.04, 0.45], [0.02, 0.06, 0.78]], 0.035, mat("#8a6240"), 12);
-    const leaf = mat("#3aa86b", { flat: true });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      b.limb([0.02, 0.06, 0.8], [0.02 + Math.cos(a) * 0.32, 0.06 + Math.sin(a) * 0.32, 0.66], 0.045, leaf);
-    }
-    b.lathe(0.28, -0.18, 0.12, [[0, 0], [0.12, 0], [0.12, 0.18], [0, 0.26]], mat(COLORS.wood), 6);
-  }
-
-  if (owned.has("too-big")) {
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(R * 1.2, 0.09, 8, 200), glow(COLORS.gold, 1.5));
-    halo.rotation.x = Math.PI / 2 - 0.35;
-    space.group.add(halo);
-  }
+/** A landmark's ground radius: land sits a little above the sea. */
+function siteRadius(l: Landmark): number {
+  return l.sea ? R * 1.0 : R * 1.012;
 }
 
 /** The office towers of every market, rebuilt when a count changes. */
@@ -476,10 +557,7 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   const space = host.root.child();
 
   // The water: a smooth sphere; the faceted land rises above it.
-  const water = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(R, 24),
-    new THREE.MeshStandardMaterial({ color: "#2f7fd6", roughness: 0.5, metalness: 0.05 }),
-  );
+  const water = new THREE.Mesh(waterGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.05 }));
   spinB.add(water, false);
 
   const landGeo = new THREE.BufferGeometry();
@@ -542,7 +620,7 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   const anchors = MARKETS.map((m) => {
     const o = new THREE.Object3D();
     // Just north of the hub, so the chip clears the progress ring.
-    o.position.copy(dir(m.hub[0], m.hub[1] + 7.5).multiplyScalar(R * 1.04));
+    o.position.copy(dir(...(m.chip ?? [m.hub[0], m.hub[1] + 7.5])).multiplyScalar(R * 1.04));
     spinB.group.add(o);
     return o;
   });
@@ -555,8 +633,38 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   const chipText: string[] = MARKETS.map(() => "");
 
   const towers = new Rebuildable(host, spinB);
-  const ownedBuild = new Rebuildable(host, spinB);
-  const spaceBuild = new Rebuildable(host, space);
+  // The purchases: each its own part of the scene, so a new one arrives on its own.
+  const sky: { id: string; parent: Builder; build: (b: Builder, onFrame: Tick) => void }[] = [
+    { id: "cables", parent: spinB, build: buildCables },
+    { id: "satellites", parent: space, build: buildSatellites },
+    { id: "too-big", parent: space, build: buildHalo },
+  ];
+  const skyBuilds = sky.map((s) => ({ ...s, part: new Rebuildable(host, s.parent) }));
+  const sites = LANDMARKS.map((l) => {
+    // A mount at the site, which leans towards the top of the screen each frame.
+    const normal = dir(...l.at);
+    const mount = spinB.child();
+    mount.group.position.copy(normal).multiplyScalar(siteRadius(l));
+    // Its own frame: u east, z up, v south, so its front (+v) faces the viewer as it passes the middle.
+    const south = new THREE.Vector3(0, -1, 0).addScaledVector(normal, normal.y).normalize();
+    const east = new THREE.Vector3().crossVectors(normal, south);
+    const rest = new THREE.Quaternion()
+      .setFromRotationMatrix(new THREE.Matrix4().makeBasis(east, normal, south))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(UP, l.turn));
+    mount.group.quaternion.copy(rest);
+    const anchor = new THREE.Object3D();
+    anchor.position.set(0, 0, l.foot + 0.1);
+    mount.group.add(anchor);
+    const label = host.label("scene3d-label world-landmark");
+    label.el.textContent = l.label;
+    label.follow(anchor);
+    label.show(false);
+    return { l, normal, mount, rest, part: new Rebuildable(host, mount), anchor, label };
+  });
+  /** Ids owned on the last frame; null before the first, so what is owned on arrival does not animate. */
+  let ownedBefore: Set<string> | null = null;
+  /** A landmark just bought, which the globe turns to show for a few seconds. */
+  let arrival: { at: LonLat; until: number } | null = null;
 
   // Rotation: automatic, dragged, or turning to face a headline.
   const baseTilt = (24 - ELEVATION) * DEG;
@@ -594,6 +702,7 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     if (dx !== 0 || dy !== 0) {
       state.lastDrag = state.t;
       state.faceHeld = false;
+      arrival = null;
     }
     last = { x: e.clientX, y: e.clientY, time: now };
   });
@@ -609,6 +718,15 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
 
   const camDir = new THREE.Vector3(0, Math.sin(ELEVATION * DEG), Math.cos(ELEVATION * DEG));
   const tmp = new THREE.Vector3();
+  const screenUp = new THREE.Vector3(0, Math.cos(ELEVATION * DEG), -Math.sin(ELEVATION * DEG));
+  const axis = new THREE.Vector3();
+  const parentQ = new THREE.Quaternion();
+  const parentInv = new THREE.Quaternion();
+  const leanQ = new THREE.Quaternion();
+  const parentMatInv = new THREE.Matrix4();
+  const baseW = new THREE.Vector3();
+  const toUp = new THREE.Vector3();
+  const pivot = new THREE.Vector3();
   let unlockedKey = "";
   let lastFocus = -1;
 
@@ -625,13 +743,30 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     const offices = MARKETS.map((_, i) => data.markets[i]?.offices ?? 0);
     towers.update(offices.join(","), (b) => buildTowers(b, offices));
     const owned = new Set(data.owned);
-    const ownedKey = [...owned].sort().join(",");
-    ownedBuild.update(ownedKey, (b, onFrame) => {
-      // Orbiting things are rebuilt with the rest; their animations ride on this build.
-      spaceBuild.update(ownedKey, (sb) => buildOwned(b, sb, owned, onFrame));
-    });
-    ownedBuild.frame(f);
-    spaceBuild.frame(f);
+    const isNew = (id: string) => ownedBefore !== null && !ownedBefore.has(id);
+    for (const s of skyBuilds) {
+      const has = owned.has(s.id);
+      s.part.update(has ? "1" : "0", (b, onFrame) => {
+        if (!has) return;
+        s.build(b, onFrame);
+        if (isNew(s.id)) arrive(b.group, onFrame, null);
+      });
+      s.part.frame(f);
+    }
+    for (const s of sites) {
+      const has = owned.has(s.l.id);
+      s.part.update(has ? "1" : "0", (b, onFrame) => {
+        if (!has) return;
+        const body = b.child();
+        s.l.build(body, onFrame);
+        if (isNew(s.l.id)) {
+          arrive(body.group, onFrame, b);
+          arrival = { at: s.l.at, until: f.t + ARRIVAL_HOLD };
+        }
+      });
+      s.part.frame(f);
+    }
+    ownedBefore = owned;
 
     // Headline: face its market, tint it and raise a beam.
     const h = data.headline;
@@ -669,13 +804,15 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
 
     // Rotation.
     const dt = f.dt;
-    if (state.faceHeld && state.face >= 0) {
-      const target = -MARKETS[state.face]!.hub[0] * DEG;
+    if (arrival && f.t > arrival.until) arrival = null;
+    const look = arrival ? { at: arrival.at, drop: ARRIVAL_DROP } : state.faceHeld && state.face >= 0 ? { at: MARKETS[state.face]!.hub, drop: HEADLINE_DROP } : null;
+    if (look) {
+      const target = -look.at[0] * DEG;
       let d = (target - state.spin) % (Math.PI * 2);
       if (d > Math.PI) d -= Math.PI * 2;
       if (d < -Math.PI) d += Math.PI * 2;
       // A little below the middle, so the news banner over the view does not cover it.
-      const tiltTarget = Math.max(-30 * DEG, Math.min(50 * DEG, (MARKETS[state.face]!.hub[1] - ELEVATION + HEADLINE_DROP) * DEG));
+      const tiltTarget = Math.max(-30 * DEG, Math.min(50 * DEG, (look.at[1] - ELEVATION + look.drop) * DEG));
       const k = f.reducedMotion ? 1 : 1 - Math.exp(-dt * 2.2);
       state.spin += d * k;
       state.tilt += (tiltTarget - state.tilt) * k;
@@ -713,5 +850,45 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
       chips[i]!.show(show);
       chips[i]!.el.style.opacity = String(Math.min(1, (facing - 0.3) * 4));
     });
+
+    // Landmarks lean towards the top of the screen about their front edge,
+    // less near the bottom edge of the globe, where up points into it.
+    spinB.group.getWorldQuaternion(parentQ);
+    parentInv.copy(parentQ).invert();
+    spinB.group.updateMatrixWorld();
+    parentMatInv.copy(spinB.group.matrixWorld).invert();
+    for (const s of sites) {
+      const n = tmp.copy(s.normal).applyQuaternion(parentQ);
+      const theta = n.angleTo(screenUp);
+      // No lean on the far side, so tall landmarks behind the globe do not peek over its edge.
+      const facing = Math.max(0, Math.min(1, (n.dot(camDir) + 0.25) / 0.35));
+      s.mount.group.visible = n.dot(camDir) > -0.3;
+      const lean = Math.min(theta, s.l.lean * DEG) * Math.max(0, Math.min(1, (Math.PI - theta) / (Math.PI / 5))) * facing;
+      axis.crossVectors(n, screenUp);
+      s.mount.group.position.copy(s.normal).multiplyScalar(siteRadius(s.l));
+      if (axis.lengthSq() < 1e-8 || lean <= 0) {
+        s.mount.group.quaternion.copy(s.rest);
+        continue;
+      }
+      axis.normalize();
+      leanQ.setFromAxisAngle(axis, lean);
+      // The front edge, on the ground on the side facing the bottom of the screen.
+      const base = baseW.copy(s.mount.group.position).applyMatrix4(spinB.group.matrixWorld);
+      toUp.copy(screenUp).addScaledVector(n, -screenUp.dot(n)).normalize();
+      pivot.copy(base).addScaledVector(toUp, -s.l.foot);
+      base.sub(pivot).applyQuaternion(leanQ).add(pivot).applyMatrix4(parentMatInv);
+      s.mount.group.position.copy(base);
+      s.mount.group.quaternion.copy(parentInv).multiply(leanQ).multiply(parentQ).multiply(s.rest);
+    }
+    host.root.group.updateMatrixWorld();
+
+    // Landmark labels, on the visible side; left out on a phone-sized view, where they would crowd the market chips.
+    const roomy = canvas.clientWidth >= LABEL_MIN_WIDTH;
+    for (const s of sites) {
+      s.mount.group.getWorldPosition(tmp);
+      const facing = tmp.normalize().dot(camDir);
+      s.label.show(roomy && owned.has(s.l.id) && facing > 0.25);
+      s.label.el.style.opacity = String(Math.max(0, Math.min(1, (facing - 0.25) * 4)));
+    }
   };
 }

@@ -357,6 +357,8 @@ export interface MarketGeo {
   short: string;
   /** Where the globe turns to face, and where the market's light starts. */
   hub: LonLat;
+  /** Where its chip is pinned, when not just north of the hub (kept clear of the landmarks). */
+  chip?: LonLat;
   /** The cities where offices go up, in the order they open. */
   cities: LonLat[];
   /**
@@ -372,6 +374,7 @@ export const MARKETS: readonly MarketGeo[] = [
     id: "north-america",
     short: "North America",
     hub: [-98, 42],
+    chip: [-88, 48],
     cities: [[-74, 40.7], [-122.4, 37.8], [-87.6, 41.9], [-79.4, 43.7], [-118.2, 34], [-95.4, 29.8], [-104.9, 39.7], [-122.3, 47.6], [-84.4, 33.7], [-73.6, 45.5], [-114, 51], [-80.2, 25.8]],
     anchors: [[-100, 45], [-80, 38], [-120, 40], [-115, 55], [-95, 60], [-150, 63], [-80, 55], [-90, 30]],
   },
@@ -438,16 +441,6 @@ export function marketAt(lon: number, lat: number): number {
   });
   return best;
 }
-
-/** Where the purchases stand. */
-export const PLACES = {
-  datacentre: [-19.5, 64.6] as LonLat,
-  reactor: [124, -26] as LonLat,
-  hq: [-122.1, 37.4] as LonLat,
-  campus: [-97.7, 30.3] as LonLat,
-  yacht: [70, -18] as LonLat,
-  island: [-150, -17] as LonLat,
-};
 
 /** Undersea cable routes, between hubs on the coasts. */
 export const CABLES: readonly Polygon[] = [
