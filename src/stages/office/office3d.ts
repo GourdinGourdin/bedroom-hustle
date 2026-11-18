@@ -11,6 +11,7 @@ import {
   COLORS,
   GIG_COLORS,
   HERO,
+  LiveTexture,
   Rebuildable,
   canvasTexture,
   chair,
@@ -30,24 +31,25 @@ import {
 } from "../../scene3d";
 import type { FrameInfo, Look, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
 import {
+  BRAND,
   bookedArt,
   boxLabelArt,
-  certificateArt,
   drawBrick,
+  drawCertificate,
   drawConcrete,
   drawEmployeeScreen,
   drawFounderScreen,
-  logoArt,
-  neonArt,
-  paperSignArt,
+  drawLogoSign,
+  drawNeon,
+  drawPaperSign,
+  drawSlide,
+  drawWhiteboard,
   skylineArt,
-  slideArt,
-  whiteboardArt,
 } from "./art";
 import {
-  CERTIFICATE, COFFEE, FOUNDER_CHAIR, FOUNDER_DESK, GPUS, INVESTOR, LOGO, MEETING, NEON, PING_PONG, PLANTS, POD, PODS, ROOM, SERVERS,
-  WHITEBOARD, WINDOWS,
+  CAMERA, COFFEE, COOLER, DUCT, FOUNDER_CHAIR, FOUNDER_DESK, GPUS, INVESTOR, MEETING, PING_PONG, PLANTS, POD, PODS, ROOM, SERVERS, WALL, WINDOWS,
 } from "./layout";
+import type { WallSpot } from "./layout";
 
 /** What the office shows. */
 export interface OfficeData {
@@ -69,7 +71,7 @@ export interface OfficeData {
 }
 
 export const OFFICE_OPTIONS: SceneHostOptions = {
-  camera: { bounds: { min: [-1.2, -1.2, -1.4], max: [ROOM.u, ROOM.v, ROOM.wall] }, elevation: 34, padding: 0.02, sway: 1 },
+  camera: { bounds: { min: [-1.2, -1.2, -1.4], max: [ROOM.u, ROOM.v, ROOM.wall] }, elevation: CAMERA.elevation, azimuth: CAMERA.azimuth, padding: 0.02, sway: CAMERA.sway },
   lights: { keyFrom: [30, 120, 110], fillFrom: [160, 40, 50], sky: "#eef3ff", ground: "#8a8478" },
   background: "#1b1f2a",
   exposure: 1.2,
@@ -77,6 +79,39 @@ export const OFFICE_OPTIONS: SceneHostOptions = {
 };
 
 type Ticker = (f: FrameInfo) => void;
+
+/** Pixels per room unit for painted signs: sharp even when zoomed in on a phone. */
+const SIGN_PX = 52;
+
+/**
+ * A texture with words, painted with Canvas 2D in the game's font. It is
+ * painted at once and again when the font has loaded, so the words never stay
+ * in a fallback font of another width.
+ */
+function signTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const px = Math.min(1536, Math.round(w * SIGN_PX));
+  const tex = new LiveTexture(px, Math.round((px * h) / w));
+  tex.draw(draw);
+  void document.fonts?.load(`900 32px "Nunito Variable"`).then(() => tex.draw(draw));
+  return tex.texture;
+}
+
+/** A spot's face on its wall, as `pic` takes it: corner along the wall, top, width and height, inset by `inset`. */
+function face(spot: WallSpot, inset = 0) {
+  const w = spot.a1 - spot.a0 - inset * 2;
+  const h = spot.z1 - spot.z0 - inset * 2;
+  // "L" pictures start at their low-u corner; "R" pictures at their high-v corner.
+  const a = spot.wall === "L" ? spot.a0 + inset : spot.a1 - inset;
+  return { a, top: spot.z1 - inset, w, h };
+}
+
+/** A box filling a spot from the wall out to `depth`, inset by `inset` (along the wall and in height). */
+function spotBox(b: Builder, spot: WallSpot, m: THREE.Material, depth = spot.depth, inset = 0, out = 0, bevel = 0.08) {
+  const w = spot.a1 - spot.a0 - inset * 2;
+  const h = spot.z1 - spot.z0 - inset * 2;
+  if (spot.wall === "L") return b.box(spot.a0 + inset, out, spot.z0 + inset, w, depth - out, h, m, bevel);
+  return b.box(out, spot.a0 + inset, spot.z0 + inset, depth - out, w, h, m, bevel);
+}
 
 /** Builds the office into the host and returns its per-frame update. */
 export function setupOffice(host: SceneHost): SceneUpdate<OfficeData> {
@@ -155,50 +190,65 @@ function buildWindows(b: Builder) {
     b.box(cu - 0.12, 0, z0 + h * 0.36, 0.24, 0.35, h * 0.64, steel, 0.04);
   }
   b.box(u0 - 0.8, 0, z0 - 1, w + 1.6, 1.4, 0.7, mat("#d9dce2", { rough: 0.5 }), 0.1);
+  // A soft blind rolled up under the top of the frame.
+  const blind = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, w - 0.6, 14), mat("#e9e4da", { rough: 0.85 }));
+  blind.rotation.z = Math.PI / 2;
+  blind.position.set(u0 + w / 2, z1 - 0.75, 0.75);
+  b.add(blind);
   // Daylight through the glass, kept in light quality so the room is not flat.
   const sun = keepInLight(new THREE.PointLight("#ffd9b0", 30, 70, 1.6));
   sun.position.set((u0 + u1) / 2, (z0 + z1) / 2, 14);
   b.group.add(sun);
 }
 
-/** A big silver duct along the top of both walls: the loft look. */
+/**
+ * A silver duct along the top of both walls: the loft look. It hangs high and
+ * close to the wall on straps from above, so it never passes in front of
+ * anything hung on the walls.
+ */
 function buildDucts(b: Builder) {
   const metal = mat("#c3c8d0", { metal: 0.75, rough: 0.35 });
   const dark = mat("#5a6070", { metal: 0.5, rough: 0.4 });
-  const duct = (len: number, along: "u" | "v", at: number) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, len, 20), metal);
+  const { z, r, off } = DUCT;
+  const duct = (len: number, along: "u" | "v") => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len + 1.2, 20), metal);
     if (along === "u") {
       m.rotation.z = Math.PI / 2;
-      m.position.set(len / 2, 26, at);
+      m.position.set(len / 2 - 0.6, z, off);
     } else {
       m.rotation.x = Math.PI / 2;
-      m.position.set(at, 26, len / 2);
+      m.position.set(off, z, len / 2 - 0.6);
     }
     b.add(m);
     for (let k = 8; k < len; k += 14) {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.62, 0.4, 20), dark);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.12, 0.35, 20), dark);
       ring.rotation.copy(m.rotation);
-      if (along === "u") ring.position.set(k, 26, at);
-      else ring.position.set(at, 26, k);
+      if (along === "u") ring.position.set(k, z, off);
+      else ring.position.set(off, z, k);
       b.add(ring);
+      // A strap from the ring up to the top of the wall.
+      if (along === "u") b.box(k - 0.15, 0, z, 0.3, off + 0.1, ROOM.wall - z, dark, 0.02);
+      else b.box(0, k - 0.15, z, off + 0.1, 0.3, ROOM.wall - z, dark, 0.02);
     }
   };
-  duct(ROOM.u, "u", 2.6);
-  duct(ROOM.v, "v", 2.6);
+  duct(ROOM.u, "u");
+  duct(ROOM.v, "v");
 }
 
+/** The whiteboard on the brick wall: an aluminium frame, a pen tray, three pens. */
 function buildWhiteboard(b: Builder) {
-  const { v0, v1, z0, z1 } = WHITEBOARD;
-  const w = v1 - v0;
-  const h = z1 - z0;
+  const spot = WALL.whiteboard;
   const frame = mat("#b8bfcc", { metal: 0.6, rough: 0.35 });
-  b.box(0, v0 - 0.4, z0 - 0.4, 0.5, w + 0.8, h + 0.8, frame, 0.1);
-  b.pic("R", 0.55, v1, z1, w, h, printed(svgTexture(whiteboardArt(w, h), w, h, 1024)));
-  b.box(0, v0 + 1, z0 - 1, 1.4, w - 2, 0.4, frame, 0.08);
+  const board = { ...spot, z0: spot.z0 + 0.8 };
+  spotBox(b, board, frame, 0.5, 0, 0, 0.1);
+  const f = face(board, 0.4);
+  b.pic("R", 0.55, f.a, f.top, f.w, f.h, printed(signTexture(f.w, f.h, drawWhiteboard)));
+  // The tray along the bottom, sticking out.
+  b.box(0, spot.a0 + 1, spot.z0 + 0.4, spot.depth, spot.a1 - spot.a0 - 2, 0.4, frame, 0.08);
   ["#e2405a", "#2457b8", "#2a2f40"].forEach((c, i) => {
     const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 10), mat(c));
     pen.rotation.x = Math.PI / 2;
-    pen.position.set(0.8, z0 - 0.4, v0 + 3 + i * 1.2);
+    pen.position.set(0.8, spot.z0 + 0.96, spot.a0 + 3 + i * 1.2);
     b.add(pen);
   });
 }
@@ -222,36 +272,68 @@ function buildFurniture(
   if (own.has("gpu-cluster")) buildGpuCluster(b, onFrame);
 
   // The company ladder: certificate, logo, ping-pong table, neon sign.
-  if (own.has("friends-family")) {
-    const { u, z, w, h } = CERTIFICATE;
-    b.box(u - 0.2, 0, z - h - 0.2, w + 0.4, 0.3, h + 0.4, mat("#2a2f40"), 0.06);
-    b.pic("L", u, 0.32, z, w, h, printed(svgTexture(certificateArt(w, h), w, h, 512)));
-  }
+  if (own.has("friends-family")) buildCertificate(b);
   if (own.has("seed")) {
-    const w = LOGO.u1 - LOGO.u0;
-    const h = LOGO.z1 - LOGO.z0;
-    b.box(LOGO.u0, 0, LOGO.z0, w, 0.5, h, mat("#1f2433", { rough: 0.4 }), 0.25);
-    b.pic("L", LOGO.u0, 0.52, LOGO.z1, w, h, unlit(svgTexture(logoArt(w, h), w, h, 1024)));
-    const wash = new THREE.PointLight("#bfe9ff", 14, 16, 2);
-    wash.position.set((LOGO.u0 + LOGO.u1) / 2, (LOGO.z0 + LOGO.z1) / 2, 4);
-    b.group.add(wash);
+    buildLogo(b);
     PLANTS.slice(1).forEach(([u, v]) => b.place(plant("#2a2f40").group, u, v));
   } else {
-    const w = 8;
-    const h = 5.6;
-    const sheet = b.pic("L", (LOGO.u0 + LOGO.u1) / 2 - w / 2, 0.05, 20, w, h, printed(svgTexture(paperSignArt(w, h), w, h, 512)));
-    sheet.rotation.z = -0.03;
+    buildPaperSign(b);
   }
   b.place(plant().group, PLANTS[0]![0], PLANTS[0]![1]);
   if (own.has("series-a")) buildPingPong(b);
   else buildMovingBoxes(b);
-  if (own.has("series-b")) {
-    const w = NEON.v1 - NEON.v0;
-    b.pic("R", 0.6, NEON.v1, NEON.z, w, NEON.h, new THREE.MeshBasicMaterial({ map: svgTexture(neonArt(w, NEON.h), w, NEON.h, 1024), transparent: true, toneMapped: false }));
-    const pink = new THREE.PointLight("#ff6fd8", 30, 26, 2);
-    pink.position.set(3, NEON.z - NEON.h / 2, (NEON.v0 + NEON.v1) / 2);
-    b.group.add(pink);
+  if (own.has("series-b")) buildNeon(b);
+}
+
+/** The company sign over the founder's desk: a lit panel with the mark and the wordmark, and an LED strip under it. */
+function buildLogo(b: Builder) {
+  const spot = WALL.logo;
+  // A dark panel held a little off the wall by a smaller plate behind it.
+  spotBox(b, spot, mat("#0b101d", { rough: 0.5 }), spot.depth - 0.05, 0, 0.12, 0.12);
+  spotBox(b, spot, mat("#262e44", { rough: 0.6, metal: 0.3 }), 0.14, 0.6, 0, 0.02);
+  const f = face(spot, 0.18);
+  // Backlit, but not so bright that the bloom blurs the letters.
+  const lit = unlit(signTexture(f.w, f.h, drawLogoSign));
+  lit.color.setScalar(0.86);
+  b.pic("L", f.a, spot.depth - 0.03, f.top, f.w, f.h, lit);
+  b.box(spot.a0 + 0.6, 0.3, spot.z0, spot.a1 - spot.a0 - 1.2, spot.depth - 0.3, 0.14, glow(BRAND.mint, 2.2), 0.03);
+  // Light on the wall around it.
+  const wash = new THREE.PointLight("#c8fff0", 12, 16, 2);
+  wash.position.set((spot.a0 + spot.a1) / 2, spot.z0 - 1.2, 3.5);
+  b.group.add(wash);
+}
+
+/** Before the logo: the working name on a sheet of printer paper, taped up a little crooked. */
+function buildPaperSign(b: Builder) {
+  const f = face(WALL.paperSign, 0.25);
+  const sheet = b.pic("L", f.a, 0.05, f.top, f.w, f.h, printed(signTexture(f.w, f.h, drawPaperSign)));
+  sheet.rotation.z = -0.025;
+}
+
+/** The framed certificate of incorporation: walnut frame, gold lip, cream paper. */
+function buildCertificate(b: Builder) {
+  const spot = WALL.certificate;
+  spotBox(b, spot, mat("#4a3326", { rough: 0.45 }), spot.depth, 0, 0, 0.08);
+  spotBox(b, spot, mat("#c9a24a", { metal: 0.7, rough: 0.3 }), spot.depth + 0.02, 0.45, 0, 0.03);
+  const f = face(spot, 0.55);
+  b.pic("L", f.a, spot.depth + 0.04, f.top, f.w, f.h, printed(signTexture(f.w, f.h, drawCertificate)));
+}
+
+/** The DISRUPT neon on a smoked acrylic panel, held off the brick by four standoffs. */
+function buildNeon(b: Builder) {
+  const spot = WALL.neon;
+  const f = face(spot);
+  b.pic("R", spot.depth - 0.05, f.a, f.top, f.w, f.h, new THREE.MeshBasicMaterial({ map: signTexture(f.w, f.h, drawNeon), transparent: true, toneMapped: false }));
+  const steel = mat("#c9ced8", { metal: 0.8, rough: 0.25 });
+  for (const v of [spot.a0 + 0.9, spot.a1 - 0.9]) for (const z of [spot.z0 + 0.9, spot.z1 - 0.9]) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, spot.depth, 10), steel);
+    pin.rotation.z = Math.PI / 2;
+    pin.position.set(spot.depth / 2, z, v);
+    b.add(pin, false);
   }
+  const pink = new THREE.PointLight("#ff6fd8", 30, 26, 2);
+  pink.position.set(3.5, (spot.z0 + spot.z1) / 2, (spot.a0 + spot.a1) / 2);
+  b.group.add(pink);
 }
 
 /** The founder's desk against the back wall: his screen, his gaming chair, him. */
@@ -266,7 +348,7 @@ function buildFounder(
   const u = FOUNDER_DESK.u;
   b.place(desk({ width: FOUNDER_DESK.width, depth: FOUNDER_DESK.depth, height: T, style: "wood" }).group, u, 0);
   const main = monitor({ width: 9.4, height: 5.8, lift: 1.8 });
-  b.place(main.group, u, 1.4, T);
+  b.place(main.group, u, FOUNDER_DESK.monitorV, T);
   screen.last = -1;
   onFrame((f) => {
     const d = latest();
@@ -279,7 +361,7 @@ function buildFounder(
     if (main.light) main.light.intensity = d.working ? 18 + 3 * Math.sin(f.t * 2.3) : 12;
   });
   const keys = keyboard(true);
-  b.place(keys.group, u - 0.4, 4.8, T);
+  b.place(keys.group, u - 0.4, 5.3, T);
   onFrame(keys.frame);
   // A laptop, a mug and a phone.
   const alu = mat("#c3c8d4", { metal: 0.7, rough: 0.3 });
@@ -307,30 +389,37 @@ function buildFounder(
 function buildWifi(b: Builder, owned: boolean, onFrame: (fn: Ticker) => void) {
   if (!owned) return;
   const rings: THREE.MeshStandardMaterial[] = [];
-  const puck = (u: number, v: number, z: number, onLeft: boolean) => {
+  const puck = (spot: WallSpot) => {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.7, 28), mat("#f4f5f7", { rough: 0.35 }));
+    const r = (spot.a1 - spot.a0) / 2;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, spot.depth - 0.05, 28), mat("#f4f5f7", { rough: 0.35 }));
     const ringMat = new THREE.MeshStandardMaterial({ color: "#4f9dff", emissive: "#4f9dff", emissiveIntensity: 2 });
     rings.push(ringMat);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.13, 8, 28), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.6, r * 0.08, 8, 28), ringMat);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.37;
+    ring.position.y = (spot.depth - 0.05) / 2;
     g.add(body, ring);
     // Stand the disc on the wall, facing out.
-    if (onLeft) g.rotation.z = -Math.PI / 2;
-    else g.rotation.x = Math.PI / 2;
-    g.position.set(u, z, v);
+    const a = (spot.a0 + spot.a1) / 2;
+    const z = (spot.z0 + spot.z1) / 2;
+    const out = (spot.depth - 0.05) / 2 + 0.02;
+    if (spot.wall === "R") {
+      g.rotation.z = -Math.PI / 2;
+      g.position.set(out, z, a);
+    } else {
+      g.rotation.x = Math.PI / 2;
+      g.position.set(a, z, out);
+    }
     b.add(g);
   };
-  puck(WINDOWS.u0 - 2.6, 0.3, 21, false);
-  puck(0.3, 35, 21, true);
-  puck(0.3, 22.5, 21, true);
+  puck(WALL.puckMeeting);
+  puck(WALL.puckRack);
+  puck(WALL.puckBoard);
   onFrame(({ t, reducedMotion }) => rings.forEach((m, i) => (m.emissiveIntensity = reducedMotion ? 2 : 1.3 + Math.sin(t * 2 + i * 1.7) * 0.9)));
 }
 
 function buildWaterCooler(b: Builder) {
-  const u = 86;
-  const v = 3.4;
+  const { u, v } = COOLER;
   b.box(u - 1.6, v - 1.6, 0, 3.2, 3.2, 8, mat("#e9ecf3", { rough: 0.4 }), 0.3);
   const water = new THREE.MeshStandardMaterial({ color: "#8cc4ff", transparent: true, opacity: 0.55, roughness: 0.1 });
   b.lathe(u, v, 8, [[0, 0], [1.3, 0.2], [1.4, 3], [0.9, 3.8], [0.4, 4.2], [0, 4.2]], water, 20);
@@ -465,8 +554,11 @@ function buildMeetingRoom(b: Builder, onFrame: (fn: Ticker) => void) {
   b.box(4, 5, 6.4, 11, 8, 0.5, mat(COLORS.white, { rough: 0.4 }), 0.25);
   b.cyl(9.5, 9, 0, 0.5, 6.4, mat("#3a3f52", { metal: 0.6 }), 12);
   b.cyl(9.5, 9, 0, 2.6, 0.3, mat("#3a3f52", { metal: 0.6 }), 20);
-  b.box(0, 3, 9.5, 0.5, 11, 6.6, mat(COLORS.darker), 0.1);
-  b.pic("R", 0.52, 13.7, 15.8, 10.4, 6, unlit(svgTexture(slideArt(10.4, 6), 10.4, 6, 512)));
+  // The TV hangs high, so it is seen over the glass.
+  const tv = WALL.meetingTv;
+  spotBox(b, tv, mat(COLORS.darker), tv.depth, 0, 0, 0.1);
+  const screen = face(tv, 0.3);
+  b.pic("R", tv.depth + 0.02, screen.a, screen.top, screen.w, screen.h, unlit(signTexture(screen.w, screen.h, drawSlide)));
   b.place(chair(false, "#5a6274").group, 6.6, 16.4, 0, Math.PI);
   b.place(chair(false, "#5a6274").group, 12.6, 16.4, 0, Math.PI);
   const left = person(lookFor(31));
