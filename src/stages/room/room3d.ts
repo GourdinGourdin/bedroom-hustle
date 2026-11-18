@@ -133,7 +133,8 @@ function buildWindow(b: Builder) {
   b.box(0, v1, z0, 0.7, 0.6, h, frame, 0.1);
   b.box(0, (v0 + v1) / 2 - 0.2, z0, 0.5, 0.4, h, frame, 0.08);
   b.box(0, v0, z0 + h * 0.58 - 0.2, 0.5, w, 0.4, frame, 0.08);
-  b.box(0, v0 - 0.8, z0 - 1.2, 1.4, w + 1.6, 0.6, frame, 0.1);
+  // The sill stops short of the headboard's front (u = 1.3), so it reads as passing behind it.
+  b.box(0, v0 - 0.8, z0 - 1.2, 1.1, w + 1.6, 0.6, frame, 0.1);
   b.limb([0.9, v1 + 3, z1 + 1.4], [0.9, v0 - 3, z1 + 1.4], 0.18, mat("#b08a4a", { metal: 0.7, rough: 0.35 }));
   const curtain = (vc: number, width: number) => {
     const g = new THREE.PlaneGeometry(width, h + 3.8, 40, 1);
@@ -154,7 +155,8 @@ function buildNightstand(b: Builder) {
   b.box(u0, v0, 0, u1 - u0, v1 - v0, h, mat(COLORS.woodLight, { rough: 0.55 }), 0.2);
   b.box(u1 - 0.1, v0 + 0.4, h - 3, 0.2, v1 - v0 - 0.8, 2.4, mat("#cfa470", { rough: 0.5 }), 0.1);
   b.box(u1 + 0.05, (v0 + v1) / 2 - 0.7, h - 2, 0.3, 1.4, 0.35, mat("#7a5236", { metal: 0.3 }), 0.12);
-  const lu = 2.2;
+  // Far enough from the wall that the shade clears the curtain.
+  const lu = 2.7;
   const lv = 23;
   b.lathe(lu, lv, h, [[0, 0], [0.9, 0], [0.9, 0.3], [0.2, 0.4], [0, 0.4]], mat("#2a2f40", { rough: 0.4 }));
   b.cyl(lu, lv, h + 0.3, 0.12, 2.7, mat(COLORS.brass, { metal: 0.85, rough: 0.3 }), 10);
@@ -343,9 +345,10 @@ function buildFurniture(
   // The neon sign arrives with the first piece of real equipment.
   if (own.has("monitor") || own.has("keyboard")) {
     const neon = new THREE.MeshBasicMaterial({ map: svgTexture(neonArt(8, 3), 8, 3, 1024), transparent: true, toneMapped: false });
-    b.pic("L", 15.5, 0.25, 21.4, 8, 3, neon);
+    // Between the rocket poster (u 11.2 to 16) and the chart poster (from u 25).
+    b.pic("L", 16.6, 0.25, 21.4, 8, 3, neon);
     const pink = new THREE.PointLight("#ff6fd8", 25, 14, 2);
-    pink.position.set(19.5, 20, 2);
+    pink.position.set(20.6, 20, 2);
     b.group.add(pink);
   }
   if (own.has("office")) {

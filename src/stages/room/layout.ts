@@ -10,7 +10,8 @@ export const ROOM = { size: 44, wall: 26 };
 export const RACK = { depth: 4.6, v0: 2, v1: 18, h: 19, cols: 5, rows: 3 };
 export const AGENT_CAP = RACK.cols * RACK.rows;
 
-export const FLOOR_LAMP = { u: 6.5, v: 2.6 };
+/** Its shade (radius 2.4) stays clear of the rack, whose front is at u = 4.6. */
+export const FLOOR_LAMP = { u: 7.3, v: 2.6 };
 export const DESK = { u0: 10, u1: 31, v0: 0, v1: 7.5, h: 7.6 };
 export const MONITOR = { u: 19.3, v: 1.4, w: 9.4, h: 5.8, lift: 1.8 };
 export const MONITOR2 = { u: 27.7, v: 1.6, w: 5.6, h: 3.8, lift: 2.2 };

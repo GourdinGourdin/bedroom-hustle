@@ -390,9 +390,9 @@ export function person(look: Look = HERO, pose: "sit" | "stand" = "sit"): Person
       for (const [k, { el, fore, hand, d }] of arms.entries()) {
         const amp = reducedMotion ? 0.06 : 0.2;
         const tap = blend * amp * Math.max(0, Math.sin(t * 14 + k * 2.1));
-        // Resting: hands drawn back a little and lower.
+        // Resting: hands drawn back a little and lower, the forearms just clear of a 7.6 desk top.
         const v = 6 - (1 - blend) * 1.2;
-        const z = 8.5 - (1 - blend) * 0.4 + tap;
+        const z = 8.5 - (1 - blend) * 0.25 + tap;
         fore.set(el, [d * 1.1, v, z]);
         hand.position.copy(W(d * 1.1, v + 0.6, z));
       }
