@@ -1,24 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, formatMoney } from "../ui/kit";
-import { liveStake } from "./bet";
-import { dealHand, handValue, hit, payout, shuffleDeck, stand } from "./blackjack";
-import type { BlackjackHand, Card, Outcome } from "./blackjack";
+import { canAddStake, liveStake } from "./bet";
+import {
+  betUnits,
+  canDouble,
+  canSplit,
+  dealRound,
+  double,
+  finishRound,
+  handValue,
+  hit,
+  settle,
+  shuffleDeck,
+  split,
+  stand,
+} from "./blackjack";
+import type { BlackjackRound, Card, Outcome, PlayerHand } from "./blackjack";
 import { CardBack, ChipStack, PlayingCard, quip, ResultBanner, StakeNote } from "./parts";
 import type { Mood } from "./parts";
 
-/** One hand at the table, with how far its cards have been shown. */
-interface Round {
+/** One round at the table, with how far its cards have been shown. */
+interface Seat {
   id: number;
-  hand: BlackjackHand;
-  /** The bet when the hand was dealt. */
+  round: BlackjackRound;
+  /** The opening bet when the round was dealt. */
   stake: number;
   /** How many of the four opening cards are on the table. */
   dealt: number;
   /** How many dealer cards are face up (the hole card is the second). */
   dealerUp: number;
-  /** The amount reported when the hand was settled; null until then. */
+  /** The amount reported when the round was settled; null until then. */
   settled: number | null;
-  /** The stake the hand was settled for (less than `stake` if the player spent money mid-hand). */
+  /** The opening bet the round was settled for (less than `stake` if the player spent money mid-round). */
   settledStake: number;
 }
 
@@ -35,6 +48,29 @@ const RESULT_TEXT: Record<Outcome, { title: string; mood: Mood }> = {
   dealerNatural: { title: "Dealer blackjack", mood: "lose" },
 };
 
+/** The short tag a split hand wears once the round is over. */
+const HAND_TAG: Record<Outcome, string> = {
+  natural: "Blackjack",
+  win: "Win",
+  dealerBust: "Win",
+  push: "Push",
+  lose: "Lose",
+  bust: "Bust",
+  dealerNatural: "Lose",
+};
+
+/** The banner for a whole round: one hand reads as before; a split sums up both. */
+function roundResult(round: BlackjackRound, amount: number): { title: string; mood: Mood } {
+  if (round.hands.length === 1) {
+    const doubled = round.hands[0]!.bets === 2;
+    const text = RESULT_TEXT[round.hands[0]!.outcome!];
+    return doubled && text.mood === "win" ? { title: "Double win", mood: "big" } : text;
+  }
+  if (amount > 0) return { title: "Split pays", mood: "win" };
+  if (amount < 0) return { title: "Split loses", mood: "lose" };
+  return { title: "Split evens out", mood: "push" };
+}
+
 export interface BlackjackTableProps {
   money: number;
   /** The bet for the next hand, already between 1 and the money. */
@@ -45,8 +81,8 @@ export interface BlackjackTableProps {
   betBar: React.ReactNode;
 }
 
-function Total({ cards, label }: { cards: readonly Card[]; label: string }) {
-  if (cards.length === 0) return <span className="casino-seat-label">{label}</span>;
+function Total({ cards, label }: { cards: readonly Card[]; label?: string }) {
+  if (cards.length === 0) return label ? <span className="casino-seat-label">{label}</span> : null;
   const { total, soft } = handValue(cards);
   return (
     <span className="casino-seat-label">
@@ -58,65 +94,121 @@ function Total({ cards, label }: { cards: readonly Card[]; label: string }) {
   );
 }
 
-/** The blackjack table: felt, dealer and player hands, the bet, hit and stand. */
+/** One of the player's hands: its cards, total and the chips riding on it. */
+function HandSpot({
+  seatId,
+  index,
+  hand,
+  cards,
+  stake,
+  label,
+  active,
+  waiting,
+  settled,
+  motion,
+}: {
+  seatId: number;
+  index: number;
+  hand: PlayerHand;
+  cards: readonly Card[];
+  stake: number;
+  label?: string;
+  /** The hand being played, when there are two. */
+  active: boolean;
+  /** The other hand of a split, waiting its turn or already played. */
+  waiting: boolean;
+  settled: boolean;
+  motion: "deal" | "none";
+}) {
+  const amount = stake * hand.bets;
+  const outcome = settled ? hand.outcome : null;
+  return (
+    <div
+      className="casino-spot-hand"
+      data-active={active || undefined}
+      data-waiting={waiting || undefined}
+      data-outcome={outcome ?? undefined}
+    >
+      <div className="casino-hand" data-count={cards.length}>
+        {cards.map((card, i) => (
+          <PlayingCard
+            key={`${seatId}-h${index}-${i}`}
+            card={card}
+            faceUp
+            motion={motion}
+            sideways={hand.bets === 2 && i === 2}
+          />
+        ))}
+        {cards.length === 0 && <span className="casino-hand-slot" />}
+      </div>
+      <div className="casino-seat-foot">
+        <Total cards={cards} label={label} />
+        {outcome && label === undefined && <span className="casino-hand-tag">{HAND_TAG[outcome]}</span>}
+        <span className="casino-spot" title={hand.bets === 2 ? "Doubled" : undefined}>
+          <ChipStack amount={amount} label={hand.bets === 2 ? `${formatMoney(amount)} ×2` : formatMoney(amount)} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The blackjack table: felt, dealer and player hands, the bet, and the moves. */
 export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMotion, betBar }: BlackjackTableProps) {
-  const [round, setRound] = useState<Round | null>(null);
-  const roundRef = useRef(round);
-  roundRef.current = round;
+  const [seat, setSeat] = useState<Seat | null>(null);
+  const seatRef = useRef(seat);
+  seatRef.current = seat;
   const moneyRef = useRef(money);
   moneyRef.current = money;
   const resultRef = useRef(onResult);
   resultRef.current = onResult;
   const nextId = useRef(1);
 
-  const busy = round !== null && round.settled === null;
+  const busy = seat !== null && seat.settled === null;
   useEffect(() => onBusyChange(busy), [busy, onBusyChange]);
 
   // Step the reveal: opening cards one by one, then the dealer's cards, then settle.
   useEffect(() => {
-    if (!round || round.settled !== null) return;
-    const { hand } = round;
+    if (!seat || seat.settled !== null) return;
+    const { round } = seat;
     let next: (() => void) | null = null;
     let wait = 0;
-    if (round.dealt < 4) {
-      next = () => setRound((r) => r && { ...r, dealt: reducedMotion ? 4 : r.dealt + 1 });
+    if (seat.dealt < 4) {
+      next = () => setSeat((s) => s && { ...s, dealt: reducedMotion ? 4 : s.dealt + 1 });
       wait = reducedMotion ? 0 : DEAL_MS;
-    } else if (hand.outcome && round.dealerUp < hand.dealer.length) {
-      next = () =>
-        setRound((r) => r && { ...r, dealerUp: reducedMotion ? hand.dealer.length : r.dealerUp + 1 });
-      wait = reducedMotion ? 0 : round.dealerUp === 1 ? 380 : DEALER_MS;
-    } else if (hand.outcome) {
-      const outcome = hand.outcome;
+    } else if (round.over && seat.dealerUp < round.dealer.length) {
+      next = () => setSeat((s) => s && { ...s, dealerUp: reducedMotion ? round.dealer.length : s.dealerUp + 1 });
+      wait = reducedMotion ? 0 : seat.dealerUp === 1 ? 380 : DEALER_MS;
+    } else if (round.over) {
       next = () => {
-        const settledStake = liveStake(round.stake, moneyRef.current);
-        const amount = payout(outcome, settledStake);
+        const settledStake = liveStake(seat.stake, moneyRef.current, betUnits(round));
+        const amount = settle(round, settledStake);
         resultRef.current(amount);
-        setRound((r) => r && { ...r, settled: amount, settledStake });
+        setSeat((s) => s && { ...s, settled: amount, settledStake });
       };
       wait = reducedMotion ? 0 : 250;
     }
     if (!next) return;
     const timer = setTimeout(next, wait);
     return () => clearTimeout(timer);
-  }, [round, reducedMotion]);
+  }, [seat, reducedMotion]);
 
-  // Closing the window mid-hand stands and settles it, so a bad hand can't be walked away from.
+  // Closing the window mid-round stands every hand and settles, so a bad hand can't be walked away from.
   useEffect(
     () => () => {
-      const r = roundRef.current;
-      if (!r || r.settled !== null) return;
-      const hand = r.hand.outcome ? r.hand : stand(r.hand);
-      resultRef.current(payout(hand.outcome!, liveStake(r.stake, moneyRef.current)));
+      const s = seatRef.current;
+      if (!s || s.settled !== null) return;
+      const round = finishRound(s.round);
+      resultRef.current(settle(round, liveStake(s.stake, moneyRef.current, betUnits(round))));
     },
     [],
   );
 
   const deal = () => {
     if (bet < 1 || busy) return;
-    const hand = dealHand(shuffleDeck(Math.random));
-    setRound({
+    const round = dealRound(shuffleDeck(Math.random));
+    setSeat({
       id: nextId.current++,
-      hand,
+      round,
       stake: bet,
       dealt: reducedMotion ? 4 : 0,
       dealerUp: 1,
@@ -125,20 +217,32 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
     });
   };
 
-  const playing = round !== null && round.dealt >= 4 && round.hand.outcome === null;
-  const act = (move: typeof hit) => setRound((r) => (r && !r.hand.outcome ? { ...r, hand: move(r.hand) } : r));
+  const round = seat?.round;
+  const playing = seat !== null && seat.dealt >= 4 && !seat.round.over;
+  const units = round ? betUnits(round) : 1;
+  // The money check covers the extra stake: both moves put one more opening bet on the table.
+  const affordExtra = seat !== null && canAddStake(seat.stake, units, money);
+  const showDouble = playing && canDouble(round!) && affordExtra;
+  const showSplit = playing && canSplit(round!) && affordExtra;
+  const act = (move: (r: BlackjackRound) => BlackjackRound) =>
+    setSeat((s) => (s && !s.round.over ? { ...s, round: move(s.round) } : s));
 
-  const hand = round?.hand;
-  const playerCards = hand ? hand.player.filter((_, i) => (i === 0 ? round.dealt >= 1 : i === 1 ? round.dealt >= 3 : true)) : [];
-  const dealerCards = hand
-    ? hand.dealer
+  const dealerCards = round
+    ? round.dealer
         .map((card, i) => ({ card, i }))
-        .filter(({ i }) => (i === 0 ? round.dealt >= 2 : i === 1 ? round.dealt >= 4 : i < round.dealerUp))
+        .filter(({ i }) => (i === 0 ? seat!.dealt >= 2 : i === 1 ? seat!.dealt >= 4 : i < seat!.dealerUp))
     : [];
-  const dealerFaceUp = dealerCards.filter(({ i }) => i < (round?.dealerUp ?? 0)).map(({ card }) => card);
-  const stake = !round ? bet : round.settled !== null ? round.settledStake : liveStake(round.stake, money);
-  const result = round?.settled != null && round.hand.outcome ? RESULT_TEXT[round.hand.outcome] : null;
+  const dealerFaceUp = dealerCards.filter(({ i }) => i < (seat?.dealerUp ?? 0)).map(({ card }) => card);
+  /** The opening bet as it stands: shrunk if the player spent money mid-round. */
+  const stake = !seat ? bet : seat.settled !== null ? seat.settledStake : liveStake(seat.stake, money, units);
+  const result = seat?.settled != null && round ? roundResult(round, seat.settled) : null;
   const motion = reducedMotion ? "none" : "deal";
+  const splitRound = round !== undefined && round.hands.length > 1;
+  /** The cards of a hand on the table: the opening two appear with the deal. */
+  const shownCards = (hand: PlayerHand, index: number) =>
+    index === 0 && !splitRound
+      ? hand.cards.filter((_, i) => (i === 0 ? seat!.dealt >= 1 : i === 1 ? seat!.dealt >= 3 : true))
+      : hand.cards;
 
   return (
     <div className="casino-game">
@@ -153,10 +257,10 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
           <Total cards={dealerFaceUp} label="Dealer" />
           <div className="casino-hand" data-count={dealerCards.length}>
             {dealerCards.map(({ card, i }) => {
-              const up = i < (round?.dealerUp ?? 0);
+              const up = i < (seat?.dealerUp ?? 0);
               return (
                 <PlayingCard
-                  key={`${round!.id}-d${i}-${up}`}
+                  key={`${seat!.id}-d${i}-${up}`}
                   card={card}
                   faceUp={up}
                   motion={reducedMotion ? "none" : up && i === 1 ? "flip" : "deal"}
@@ -168,13 +272,8 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
         </div>
 
         <div className="casino-middle">
-          {result && round ? (
-            <ResultBanner
-              mood={result.mood}
-              title={result.title}
-              amount={round.settled!}
-              quip={quip(result.mood, round.id)}
-            />
+          {result && seat ? (
+            <ResultBanner mood={result.mood} title={result.title} amount={seat.settled!} quip={quip(result.mood, seat.id)} />
           ) : (
             <div className="casino-print" aria-hidden="true">
               <span className="casino-print-main">Blackjack pays 3 to 2</span>
@@ -183,24 +282,42 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
           )}
         </div>
 
-        <div className="casino-seat casino-seat-player">
-          <div className="casino-hand" data-count={playerCards.length}>
-            {playerCards.map((card, i) => (
-              <PlayingCard key={`${round!.id}-p${i}`} card={card} faceUp motion={motion} />
-            ))}
-            {playerCards.length === 0 && <span className="casino-hand-slot" />}
-          </div>
-          <div className="casino-seat-foot">
-            <Total cards={playerCards} label="You" />
-            <span className="casino-spot">
-              <ChipStack amount={stake} label={formatMoney(stake)} />
-            </span>
-          </div>
+        <div className="casino-seat casino-seat-player" data-split={splitRound || undefined}>
+          {round && seat ? (
+            <div className="casino-spots">
+              {round.hands.map((hand, index) => (
+                <HandSpot
+                  key={index}
+                  seatId={seat.id}
+                  index={index}
+                  hand={hand}
+                  cards={shownCards(hand, index)}
+                  stake={stake}
+                  label={splitRound ? undefined : "You"}
+                  active={splitRound && playing && round.active === index}
+                  waiting={splitRound && playing && round.active !== index}
+                  settled={seat.settled !== null}
+                  motion={motion}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="casino-spot-hand">
+              <div className="casino-hand" data-count={0}>
+                <span className="casino-hand-slot" />
+              </div>
+              <div className="casino-seat-foot">
+                <span className="casino-seat-label">You</span>
+                <span className="casino-spot">
+                  <ChipStack amount={stake} label={formatMoney(stake)} />
+                </span>
+              </div>
+            </div>
+          )}
         </div>
-
       </div>
 
-      {round && busy && <StakeNote stake={stake} asked={round.stake} />}
+      {seat && busy && <StakeNote stake={stake} asked={seat.stake} />}
 
       <div className="casino-rail">
         {busy ? (
@@ -211,13 +328,25 @@ export function BlackjackTable({ money, bet, onResult, onBusyChange, reducedMoti
             <Button size="lg" variant="danger" disabled={!playing} onClick={() => act(stand)}>
               Stand
             </Button>
+            {showDouble && (
+              <Button size="lg" className="casino-move" onClick={() => act(double)} title={`Double the bet to ${formatMoney(seat!.stake * 2)}, take one card, then stand`}>
+                Double
+                <span className="casino-move-cost">+{formatMoney(seat!.stake)}</span>
+              </Button>
+            )}
+            {showSplit && (
+              <Button size="lg" className="casino-move" onClick={() => act(split)} title={`Split the pair into two hands of ${formatMoney(seat!.stake)} each`}>
+                Split
+                <span className="casino-move-cost">+{formatMoney(seat!.stake)}</span>
+              </Button>
+            )}
           </div>
         ) : (
           <>
             {betBar}
             <div className="casino-actions">
               <Button size="lg" variant="primary" disabled={bet < 1} onClick={deal}>
-                {bet < 1 ? "Need $1 to play" : round ? `Deal again · ${formatMoney(bet)}` : `Deal · ${formatMoney(bet)}`}
+                {bet < 1 ? "Need $1 to play" : seat ? `Deal again · ${formatMoney(bet)}` : `Deal · ${formatMoney(bet)}`}
               </Button>
             </div>
           </>

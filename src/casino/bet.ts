@@ -26,7 +26,16 @@ export function quickBet(share: number, money: number): number {
   return clampBet(money * share, money);
 }
 
-/** The stake of a game in progress, cut to the money left if the player spent some. */
-export function liveStake(stake: number, money: number): number {
-  return Math.min(stake, maxBet(money));
+/**
+ * The stake of a game in progress, cut to the money left if the player spent
+ * some. `units` is how many stakes are on the table (a blackjack double or
+ * split adds one): together they never come to more than the money.
+ */
+export function liveStake(stake: number, money: number, units = 1): number {
+  return Math.min(stake, Math.floor(maxBet(money) / Math.max(1, units)));
+}
+
+/** True when the money in hand covers one more stake on top of the `units` already on the table. */
+export function canAddStake(stake: number, units: number, money: number): boolean {
+  return stake >= 1 && (units + 1) * stake <= maxBet(money);
 }
