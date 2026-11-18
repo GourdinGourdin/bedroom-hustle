@@ -4,7 +4,7 @@
  * never just flickers.
  */
 
-const MIN_VISIBLE_MS = 900;
+const MIN_VISIBLE_MS = 1300;
 const FADE_MS = 450;
 
 let dismissed = false;
