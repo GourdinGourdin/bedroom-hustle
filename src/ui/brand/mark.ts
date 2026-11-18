@@ -18,8 +18,8 @@ export const MARK_COLORS = {
 /** The rounded tile. */
 export const MARK_TILE = { size: 64, radius: 15 } as const;
 
-/** The comet tail: thin at the bottom left, widening as it rises to the star. */
-export const MARK_TAIL_PATH = "M7 57C22 55 32 46 36 33L47 40C41 53 26 57.5 7 57Z";
+/** The comet tail: a swoosh that tapers at both ends, rising from the bottom left and tucking under the star. */
+export const MARK_TAIL_PATH = "M6 57C19 55 31 45 38 27C45 45 30 60 6 57Z";
 
 /** A four-pointed sparkle centred on (cx, cy), with slightly full sides so it stays solid when small. */
 export function sparklePath(cx: number, cy: number, r: number, fullness: number): string {
