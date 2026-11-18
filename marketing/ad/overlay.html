@@ -1,0 +1,145 @@
+<!doctype html>
+<!--
+  Draws one overlay of the ad (a caption, a headline, a stage tag, the logo
+  or the closing card) on a transparent page the size of the video, in the
+  game's own font and colours. build.mjs loads this page, calls draw(spec)
+  and screenshots it to a PNG.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: "Nunito";
+    src: url("../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2") format("woff2");
+    font-weight: 200 1000;
+  }
+  :root {
+    --gold: #ffc94d;
+    --gold-deep: #f0a531;
+    --violet: #8467ff;
+    --blue: #3159d6;
+    --ink: #0d0f16;
+    --text: #f4f5fb;
+  }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: "Nunito", system-ui, sans-serif; color: var(--text); overflow: hidden; }
+  #stage { position: relative; }
+
+  /* The voice-over caption: big, white, heavy outline, key words in gold. */
+  .sub {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    text-align: center; font-weight: 950; letter-spacing: -0.01em; line-height: 1.08;
+    paint-order: stroke fill; -webkit-text-stroke: 0.16em #0b0c12;
+    text-shadow: 0 0.06em 0 #0b0c12, 0 0.1em 0.3em rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+  .sub .hl { color: var(--gold); }
+  [data-f="h"] .sub { bottom: 88px; font-size: 76px; }
+  /* Kept left of the platforms' button column on the right. */
+  [data-f="v"] .sub { top: 1318px; left: 480px; font-size: 80px; white-space: normal; width: 820px; }
+
+  /* A big moment: a number or a short line, centred high. */
+  .headline {
+    position: absolute; left: 50%; transform: translateX(-50%) rotate(-2deg);
+    font-weight: 1000; letter-spacing: -0.02em; text-align: center; white-space: nowrap;
+    paint-order: stroke fill; -webkit-text-stroke: 0.12em #0b0c12;
+    text-shadow: 0 0.07em 0 #0b0c12, 0 0.12em 0.4em rgba(0, 0, 0, 0.6);
+  }
+  .headline.gold { color: var(--gold); }
+  .headline.white { color: var(--text); }
+  [data-f="h"] .headline { top: 330px; font-size: 150px; }
+  [data-f="v"] .headline { top: 560px; font-size: 128px; }
+  [data-f="h"] .headline.small { font-size: 104px; top: 360px; }
+  [data-f="v"] .headline.small { font-size: 92px; top: 600px; }
+
+  /* The stage tag: a pill naming the stage, like the game's own chips. */
+  .tag {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 0.5em;
+    padding: 0.32em 0.9em 0.36em; border-radius: 999px;
+    background: linear-gradient(180deg, #2a2f45, #171a26);
+    border: 3px solid var(--gold); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  }
+  .tag b { color: var(--gold); }
+  [data-f="h"] .tag { top: 128px; font-size: 46px; }
+  [data-f="v"] .tag { top: 372px; font-size: 50px; }
+
+  /* The logo: mark and wordmark, as in the game's top bar. */
+  .logo { display: inline-flex; align-items: center; gap: 0.32em; font-weight: 950; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+  .logo svg { width: 1.15em; height: 1.15em; filter: drop-shadow(0 0.06em 0.2em rgba(70, 60, 200, 0.5)); }
+  .logo .ai { color: var(--gold); }
+  .logo-pop {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    padding: 0.28em 0.6em; border-radius: 0.45em;
+    background: rgba(13, 15, 22, 0.86); border: 3px solid rgba(255, 201, 77, 0.55);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
+  }
+  [data-f="h"] .logo-pop { top: 150px; font-size: 120px; }
+  [data-f="v"] .logo-pop { top: 520px; font-size: 118px; }
+
+  /* The closing card. */
+  .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .card .logo { font-size: 150px; }
+  .card .line { font-weight: 850; color: #d9dcf0; margin-top: 0.6em; }
+  .card .url {
+    margin-top: 0.75em; padding: 0.38em 1.1em 0.44em; border-radius: 999px;
+    background: linear-gradient(180deg, var(--gold), var(--gold-deep)); color: #2a1a05;
+    font-weight: 950; letter-spacing: -0.01em; box-shadow: 0 14px 40px rgba(240, 165, 49, 0.35);
+  }
+  .card .small { margin-top: 0.9em; font-weight: 800; color: #aab0cc; letter-spacing: 0.06em; text-transform: uppercase; }
+  [data-f="h"] .card .line { font-size: 56px; }
+  [data-f="h"] .card .url { font-size: 64px; }
+  [data-f="h"] .card .small { font-size: 34px; }
+  [data-f="v"] .card { justify-content: flex-start; padding-top: 520px; }
+  [data-f="v"] .card .logo { font-size: 128px; }
+  [data-f="v"] .card .line { font-size: 54px; width: 900px; }
+  [data-f="v"] .card .url { font-size: 54px; }
+  [data-f="v"] .card .small { font-size: 32px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+  const MARK = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8467ff"/><stop offset="1" stop-color="#3159d6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#t)"/><path d="M6 57C19 55 31 45 38 27C45 45 30 60 6 57Z" fill="#ffc94d"/><path d="M42 5.5Q44.5 19.5 58.5 22Q44.5 24.5 42 38.5Q39.5 24.5 25.5 22Q39.5 19.5 42 5.5Z" fill="#ffffff"/></svg>`;
+  const LOGO = `<span class="logo">${MARK}<span><span class="ai">AI</span> Hustle</span></span>`;
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  window.draw = async (spec) => {
+    const stage = document.getElementById("stage");
+    stage.dataset.f = spec.format;
+    stage.style.width = spec.w + "px";
+    stage.style.height = spec.h + "px";
+    document.body.style.width = spec.w + "px";
+    document.body.style.height = spec.h + "px";
+    let html = "";
+    if (spec.kind === "sub") {
+      const words = spec.words.map((w) => (w.hl ? `<span class="hl">${esc(w.text)}</span>` : esc(w.text)));
+      html = `<div class="sub">${words.join(" ")}</div>`;
+    } else if (spec.kind === "headline") {
+      html = `<div class="headline ${spec.tone ?? "gold"} ${spec.size ?? ""}">${esc(spec.text)}</div>`;
+    } else if (spec.kind === "tag") {
+      html = `<div class="tag"><b>${esc(spec.number)}</b>${esc(spec.text)}</div>`;
+    } else if (spec.kind === "logo") {
+      html = `<div class="logo-pop">${LOGO}</div>`;
+    } else if (spec.kind === "card") {
+      html = `<div class="card">${LOGO}
+        <div class="line">${esc(spec.line)}</div>
+        <div class="url">${esc(spec.url)}</div>
+        <div class="small">${esc(spec.small)}</div></div>`;
+    }
+    stage.innerHTML = html;
+    await document.fonts.ready;
+    // Shrink a caption that would run past the frame.
+    const el = stage.firstElementChild;
+    const max = spec.w - 80;
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.getBoundingClientRect().width > max && size > 20) {
+      size -= 2;
+      el.style.fontSize = size + "px";
+    }
+  };
+</script>
+</body>
+</html>

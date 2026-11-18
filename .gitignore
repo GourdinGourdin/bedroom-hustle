@@ -4,3 +4,9 @@ dist
 *.local
 .DS_Store
 .env*
+
+# Launch ad (marketing/): rendered videos, working files, local tools
+marketing/out/
+marketing/work/
+marketing/node_modules/
+marketing/.tools/
