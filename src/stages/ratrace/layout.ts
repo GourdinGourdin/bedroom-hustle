@@ -46,7 +46,7 @@ export const GPU_CAP = RACKS.n * RACKS.cols * RACKS.rows;
 export const QUEUE = { u0: 53.5, w: 19.5, v: 5.6, z0: 21, h: 6.2 };
 
 /** The compute sign on the racks' top edge, until the queue screen takes its place. */
-export const COMPUTE_SIGN = { w: 16, h: 3.2 };
+export const COMPUTE_SIGN = { w: 16, h: 3.6 };
 
 /** The name sign above the office door, on the office's front wall; it stops short of where his head shows through the glass. */
 export const DOOR_SIGN = { u0: 0.4, w: 9.2, z0: 19.9, h: 2.8 };

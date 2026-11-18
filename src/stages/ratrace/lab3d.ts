@@ -67,8 +67,19 @@ export interface LabData {
   payout: string;
 }
 
+/**
+ * What the camera keeps in view. On a narrow view (a phone) the review
+ * countdown sits over the top-left of the view and takes a bigger share of
+ * it, so the box reaches above the walls: the lab moves down and the
+ * countdown covers only the dark band above it, never the windows, the door
+ * sign or the logo.
+ */
+const BOUNDS = { min: [-1.2, -1.2, -1.4], max: [LAB.u, LAB.v, LAB.wall] } as const;
+const NARROW_PX = 560;
+const NARROW_BOUNDS = { min: [-1.2, -1.2, -1.4], max: [LAB.u, LAB.v, LAB.wall + 8] } as const;
+
 export const LAB_OPTIONS: SceneHostOptions = {
-  camera: { bounds: { min: [-1.2, -1.2, -1.4], max: [LAB.u, LAB.v, LAB.wall] }, padding: 0.02, sway: 1 },
+  camera: { bounds: { min: [...BOUNDS.min], max: [...BOUNDS.max] }, padding: 0.02, sway: 1 },
   lights: { sky: "#dfe6ff", ground: "#7d8598", hemi: 1.1, keyColor: "#fff8ee", keyFrom: [30, 90, 80], fillFrom: [100, 40, 40], fillIntensity: 0.8 },
   background: "#1c2030",
   exposure: 1.05,
@@ -107,15 +118,28 @@ export function setupLab(host: SceneHost): SceneUpdate<LabData> {
   const seats = new Rebuildable(host);
   const gpus = new Rebuildable(host, racks.builder);
   const counter = host.label("scene3d-label ratrace-gpu-count");
-  // Above the racks and the queue screen, so it hides neither.
-  counter.at(RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap)) / 2, QUEUE.v, QUEUE.z0 + QUEUE.h + 1.4);
   counter.show(false);
   const you = host.label("scene3d-label ratrace-you");
   you.show(false);
+  const racksMid = RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap) - RACKS.gap) / 2;
 
   const live: Live = { data: null };
+  // Framed on the first frame with a width, so a framing left on the shared options by an earlier visit never sticks.
+  let narrow: boolean | null = null;
   return (data, f) => {
     live.data = data;
+    const width = host.renderer.domElement.clientWidth;
+    if (width > 0 && width < NARROW_PX !== narrow) {
+      narrow = width < NARROW_PX;
+      const box = narrow ? NARROW_BOUNDS : BOUNDS;
+      host.frameBounds({ min: [...box.min], max: [...box.max] });
+      // Wide: above the racks and the queue screen, so it hides neither. Narrow: the chip is wide next to the
+      // lab, and above the racks it would reach over the logo, so it sits on the racks, over GPUs like the ones it counts.
+      if (narrow) counter.at(racksMid, RACKS.depth + 0.5, 6);
+      // The screen's top edge rises to the left on screen, so the chip sits high enough to clear its top-left corner.
+      else counter.at(racksMid, QUEUE.v, LAB.wall + 4);
+      counter.el.classList.toggle("is-narrow", narrow);
+    }
     seats.update(data.owned.join(","), (sb, onFrame) => buildSeats(sb, new Set(data.owned), onFrame, live, you));
     if (gpus.update(data.gpus.join(","), (gb, onFrame) => buildGpus(gb, data.gpus, racks, onFrame))) {
       const hidden = hiddenCount(data.gpus, GPU_CAP);
@@ -601,6 +625,7 @@ function hero(s: Builder, seat: Seat, index: number, own: Set<string>, onFrame: 
   });
   // In the glass office the sign over the door already says who he is; a long chip would cover it.
   you.el.textContent = index === 4 ? "You" : `You · ${TITLES[index]}`;
-  you.follow(p.group, 17);
+  // Just over his head, so the chip covers as little of his screens and the wall behind as it can.
+  you.follow(p.group, 15.5);
   you.show(true);
 }

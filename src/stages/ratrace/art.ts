@@ -176,11 +176,11 @@ export function drawPanelSign(title: string, line: string, bg: string, fg: strin
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = fg;
-    fitFont(ctx, title, 900, h * 0.42, w * 0.92);
-    ctx.fillText(title, w / 2, h * 0.32);
-    ctx.globalAlpha = 0.8;
-    fitFont(ctx, line, 800, h * 0.25, w * 0.92);
-    ctx.fillText(line, w / 2, h * 0.66);
+    fitFont(ctx, title, 900, h * 0.4, w * 0.92);
+    ctx.fillText(title, w / 2, h * 0.3);
+    ctx.globalAlpha = 0.85;
+    fitFont(ctx, line, 800, h * 0.29, w * 0.92);
+    ctx.fillText(line, w / 2, h * 0.65);
     ctx.globalAlpha = 1;
   };
 }
