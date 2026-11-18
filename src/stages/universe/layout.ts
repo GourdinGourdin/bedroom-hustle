@@ -204,7 +204,8 @@ export function upgradeRegion(id: string, viewR: number): Frame | null {
     case "ring":
       return at(JUPITER, R * 0.04 * UPGRADE_SHARE.ring + 2);
     case "star":
-      return { u: PROXIMA[0], v: PROXIMA[1], r: R * 0.07 + PROXIMA[2] * 0.8, z: 0 };
+      // The bottle hangs from Proxima towards the plane: within its footprint seen from above.
+      return { u: PROXIMA[0], v: PROXIMA[1], r: R * 0.07 + 6, z: 0 };
     case "dyson":
       return at(SUN, R * 0.032 * UPGRADE_SHARE.swarm + 2);
     case "wormhole":
