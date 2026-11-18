@@ -24,6 +24,17 @@ function fit(ctx: Ctx, text: string, width: number): string {
   return `${s}…`;
 }
 
+/** Sets the largest font up to `size` at which `text` fits `width`, and returns that size. */
+function fitFont(ctx: Ctx, text: string, weight: number, size: number, width: number): number {
+  let px = size;
+  ctx.font = `${weight} ${px}px ${TEXTURE_FONT}`;
+  while (px > 4 && ctx.measureText(text).width > width) {
+    px *= 0.94;
+    ctx.font = `${weight} ${px}px ${TEXTURE_FONT}`;
+  }
+  return px;
+}
+
 /** Splits text into at most `lines` lines that fit `width`. */
 function wrap(ctx: Ctx, text: string, width: number, lines: number): string[] {
   const words = text.split(" ");
@@ -130,24 +141,97 @@ export function drawPlaque(text: string, bg = "#ffffff", fg: string = BRAND.ink)
   };
 }
 
-/** A door plate: a title over one or two lines, split at " · ". */
+/**
+ * A name sign: a big line and an optional smaller one under it, split at
+ * " · ", on white with an indigo edge. Both lines shrink to fit, never cut.
+ */
 export function drawPlate(text: string) {
   return (ctx: Ctx, w: number, h: number) => {
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, w, h);
+    roundRect(ctx, 0, 0, w, h, h * 0.12);
     ctx.fillStyle = BRAND.indigo;
-    ctx.fillRect(0, 0, w * 0.04, h);
-    const [a, b] = text.split(" · ");
+    ctx.fillRect(0, h * 0.12, w * 0.03, h * 0.76);
+    const [a = "", b] = text.split(" · ");
+    const inner = w * 0.88;
     ctx.fillStyle = BRAND.ink;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${h * (b ? 0.34 : 0.4)}px ${TEXTURE_FONT}`;
-    ctx.fillText(fit(ctx, a ?? "", w * 0.88), w * 0.52, b ? h * 0.32 : h * 0.52);
+    fitFont(ctx, a, 900, h * (b ? 0.44 : 0.56), inner);
+    ctx.fillText(a, w * 0.515, b ? h * 0.37 : h * 0.53);
     if (b) {
-      ctx.font = `800 ${h * 0.24}px ${TEXTURE_FONT}`;
       ctx.fillStyle = "#5a5f88";
-      ctx.fillText(fit(ctx, b, w * 0.88), w * 0.52, h * 0.7);
+      fitFont(ctx, b, 800, h * 0.26, inner);
+      ctx.fillText(b, w * 0.515, h * 0.74);
     }
+  };
+}
+
+/** A sign with a title and a smaller line under it, for the racks. */
+export function drawPanelSign(title: string, line: string, bg: string, fg: string, accent: string) {
+  return (ctx: Ctx, w: number, h: number) => {
+    ctx.fillStyle = bg;
+    roundRect(ctx, 0, 0, w, h, h * 0.14);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, h * 0.86, w, h * 0.14);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = fg;
+    fitFont(ctx, title, 900, h * 0.42, w * 0.92);
+    ctx.fillText(title, w / 2, h * 0.32);
+    ctx.globalAlpha = 0.8;
+    fitFont(ctx, line, 800, h * 0.25, w * 0.92);
+    ctx.fillText(line, w / 2, h * 0.66);
+    ctx.globalAlpha = 1;
+  };
+}
+
+/**
+ * A framed promotion certificate: the title in big letters, what it is
+ * under it, and a gold seal. The frame itself is built in 3D.
+ */
+export function drawCertificate(title: string, line: string) {
+  return (ctx: Ctx, w: number, h: number) => {
+    ctx.fillStyle = "#fbf6e6";
+    ctx.fillRect(0, 0, w, h);
+    // A double gold border.
+    ctx.strokeStyle = "#c9a24a";
+    ctx.lineWidth = h * 0.025;
+    ctx.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h - h * 0.1);
+    ctx.lineWidth = h * 0.01;
+    ctx.strokeRect(h * 0.1, h * 0.1, w - h * 0.2, h - h * 0.2);
+    // OmniMind's mark at the top.
+    drawMark(ctx, w / 2, h * 0.22, h * 0.075);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = BRAND.ink;
+    fitFont(ctx, title, 900, h * 0.27, w * 0.82);
+    ctx.fillText(title, w / 2, h * 0.47);
+    ctx.fillStyle = "#6a5a3a";
+    fitFont(ctx, line, 800, h * 0.15, w * 0.6);
+    ctx.fillText(line, w * 0.43, h * 0.73);
+    // The seal, with two ribbon tails.
+    const sx = w * 0.84;
+    const sy = h * 0.74;
+    const r = h * 0.1;
+    ctx.fillStyle = "#c0392b";
+    ctx.beginPath();
+    ctx.moveTo(sx - r * 0.7, sy);
+    ctx.lineTo(sx - r * 0.9, sy + r * 1.7);
+    ctx.lineTo(sx - r * 0.3, sy + r * 1.3);
+    ctx.lineTo(sx, sy);
+    ctx.lineTo(sx + r * 0.3, sy + r * 1.3);
+    ctx.lineTo(sx + r * 0.9, sy + r * 1.7);
+    ctx.lineTo(sx + r * 0.7, sy);
+    ctx.fill();
+    ctx.fillStyle = "#e0b64a";
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#b08a2e";
+    ctx.lineWidth = r * 0.15;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
   };
 }
 
@@ -369,37 +453,38 @@ export interface QueueScreen {
   gpus: number;
 }
 
-/** The wall screen: the GPU queue, with the character's jobs at the top. */
+/** The wall screen: the GPU queue, with the character's jobs at the top. Big type: it is read from across the lab. */
 export function drawQueue(ctx: Ctx, w: number, h: number, s: QueueScreen) {
   ctx.fillStyle = "#101327";
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "left";
+  ctx.fillStyle = "#1b1f44";
+  ctx.fillRect(0, 0, w, h * 0.25);
   ctx.textBaseline = "middle";
-  ctx.font = `900 ${h * 0.11}px ${TEXTURE_FONT}`;
-  ctx.fillText("GPU QUEUE", w * 0.05, h * 0.12);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `900 ${h * 0.16}px ${TEXTURE_FONT}`;
+  ctx.fillText("GPU QUEUE", w * 0.035, h * 0.13);
   ctx.fillStyle = BRAND.lime;
   ctx.textAlign = "right";
-  ctx.font = `800 ${h * 0.08}px ${TEXTURE_FONT}`;
-  ctx.fillText(`${s.gpus} GPUs allocated`, w * 0.95, h * 0.12);
+  fitFont(ctx, `${s.gpus} GPUs yours`, 900, h * 0.14, w * 0.45);
+  ctx.fillText(`${s.gpus} GPUs yours`, w * 0.965, h * 0.13);
   const rows = [
-    ["1", "YOU", "running", BRAND.lime],
-    ["2", "Safety team", "waiting since March", "#8f93c9"],
-    ["3", "Interns", "waiting", "#8f93c9"],
-    ["4", "The CEO's side project", "waiting", "#8f93c9"],
+    ["1. YOU", "running", BRAND.lime],
+    ["2. Safety team", "since March", "#a3a8e0"],
+    ["3. CEO's side project", "waiting", "#a3a8e0"],
   ] as const;
-  rows.forEach(([n, who, state, color], i) => {
-    const y = h * (0.32 + i * 0.17);
+  rows.forEach(([who, state, color], i) => {
+    const y = h * (0.39 + i * 0.235);
     ctx.fillStyle = i === 0 ? "#2b3170" : "#191d3a";
-    roundRect(ctx, w * 0.04, y - h * 0.07, w * 0.92, h * 0.14, h * 0.03);
-    ctx.textAlign = "left";
+    roundRect(ctx, w * 0.02, y - h * 0.1, w * 0.96, h * 0.2, h * 0.04);
     ctx.fillStyle = color;
-    ctx.font = `900 ${h * 0.085}px ${TEXTURE_FONT}`;
-    ctx.fillText(`${n}. ${who}`, w * 0.07, y);
+    ctx.textAlign = "left";
+    ctx.font = `900 ${h * 0.135}px ${TEXTURE_FONT}`;
+    ctx.fillText(who, w * 0.04, y);
     ctx.textAlign = "right";
-    ctx.font = `700 ${h * 0.07}px ${TEXTURE_FONT}`;
+    ctx.font = `800 ${h * 0.12}px ${TEXTURE_FONT}`;
     const blink = i === 0 && Math.floor(s.t * 2) % 2 === 0 ? "▶ " : "";
-    ctx.fillText(`${blink}${state}`, w * 0.93, y);
+    ctx.fillText(`${blink}${state}`, w * 0.96, y);
   });
 }
 

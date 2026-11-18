@@ -32,11 +32,13 @@ import type { Cell, FrameInfo, SceneHost, SceneHostOptions, SceneLabel, SceneUpd
 import {
   BRAND,
   drawCarpet,
+  drawCertificate,
   drawChat,
   drawCity,
   drawColleagueScreen,
   drawLoss,
   drawNote,
+  drawPanelSign,
   drawPlaque,
   drawPlate,
   drawProject,
@@ -45,7 +47,8 @@ import {
   drawWhiteboard,
 } from "./art";
 import {
-  CHAIR_BACK, CHATTERS, COOLER, GPU_CAP, LAB, OFFICE, POD, POD_DESK, PRINTER, QUEUE, RACKS, SEATS, SIGN, WINDOWS,
+  CERTS, CHAIR_BACK, CHATTERS, COMPUTE_SIGN, COOLER, DOOR_SIGN, GPU_CAP, LAB, OFFICE, POD, POD_DESK, PRINTER, QUEUE, RACKS, SEATS, SIGN,
+  STRIPE, WINDOWS,
 } from "./layout";
 import type { Seat } from "./layout";
 
@@ -144,9 +147,10 @@ function buildShell(b: Builder) {
     skirt: "#c9cfdb",
     skirtHeight: 1,
   });
-  // The brand stripe along the right-hand wall.
-  b.box(OFFICE.u, 0, 11.6, SIGN.u0 + SIGN.w + 1.5 - OFFICE.u, 0.15, 0.5, mat(BRAND.lime, { rough: 0.5 }), 0.03);
-  b.box(OFFICE.u, 0, 12.3, SIGN.u0 + SIGN.w + 1.5 - OFFICE.u, 0.15, 0.25, mat(BRAND.indigo, { rough: 0.5 }), 0.03);
+  // The brand stripe along the right-hand wall, from the office to just past the sign.
+  const len = SIGN.u0 + SIGN.w + 1.2 - OFFICE.u;
+  b.box(OFFICE.u, 0, STRIPE.z, len, 0.15, 0.5, mat(BRAND.lime, { rough: 0.5 }), 0.03);
+  b.box(OFFICE.u, 0, STRIPE.z + 0.7, len, 0.15, 0.25, mat(BRAND.indigo, { rough: 0.5 }), 0.03);
 }
 
 function buildWindows(b: Builder) {
@@ -162,6 +166,17 @@ function buildWindows(b: Builder) {
 
 function buildSign(b: Builder) {
   const { u0, w, z0, h } = SIGN;
+  // A soft indigo halo on the wall behind the panel, as if it were lit from behind.
+  const halo = canvasTexture(512, Math.round((512 * (h + 3)) / (w + 3)), (ctx, cw, ch) => {
+    const k = cw / (w + 3);
+    ctx.shadowColor = "rgba(120,122,255,0.75)";
+    ctx.shadowBlur = k * 1.1;
+    ctx.fillStyle = "rgba(120,122,255,0.75)";
+    ctx.beginPath();
+    ctx.roundRect(k * 1.2, k * 1.2, cw - k * 2.4, ch - k * 2.4, k * 0.4);
+    ctx.fill();
+  });
+  b.pic("L", u0 - 1.5, 0.02, z0 + h + 1.5, w + 3, h + 3, new THREE.MeshBasicMaterial({ map: halo, transparent: true, depthWrite: false }));
   b.box(u0 - 0.4, 0, z0 - 0.4, w + 0.8, 0.5, h + 0.8, mat("#d9ddea", { rough: 0.6 }), 0.15);
   const sign = new LiveTexture(1536, Math.round((1536 * h) / w));
   const paint = () => sign.draw(drawSign);
@@ -236,7 +251,6 @@ function buildProps(b: Builder) {
   // Plants on the floor and a sofa by the windows.
   b.place(plant(BRAND.indigo).group, 3, 40.5);
   b.place(plant().group, 72, 21);
-  b.place(plant(COLORS.dark).group, 48.5, 3);
   // A fire extinguisher and a "the AI is not on fire" sign.
   b.cyl(73, 12, 0, 0.7, 4, mat(COLORS.red, { rough: 0.4 }), 16);
 }
@@ -347,8 +361,6 @@ function buildSeats(b: Builder, own: Set<string>, onFrame: (fn: Ticker) => void,
       tag(s, seat, "RESERVED", "#ffe27a");
     } else if (i === 4) {
       colleague(s, seat.d, 9, 2, onFrame, false);
-      const title = mine === 4 ? "" : "VP of Safety-ish";
-      if (title) doorPlate(b, title);
     } else {
       colleague(s, seat.d, 20 + i, i, onFrame);
     }
@@ -370,14 +382,17 @@ function buildSeats(b: Builder, own: Set<string>, onFrame: (fn: Ticker) => void,
     if (i === 3 && i !== mine) s.place(plant("#5f6b85").group, -seat.w / 2 - 3, 3);
     if (i === 3 && i === mine) s.place(plant(BRAND.indigo).group, -seat.w / 2 - 3, 3);
   });
-  if (mine === 4) doorPlate(b, "YOU · Fellow of Alignment");
+  doorSign(b, mine === 4 ? "Fellow of Alignment · that's you" : "VP of Safety-ish");
+  certificates(b, own);
   // The wall screen of the GPU queue.
   if (own.has("queue")) buildQueueScreen(b, onFrame, live);
   else {
-    // A sign on top of the racks until then.
-    const mid = RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap)) / 2;
-    b.box(mid - 7, RACKS.depth - 0.9, RACKS.h, 14, 0.4, 2.2, mat("#ffffff", { rough: 0.5 }), 0.08);
-    b.pic("L", mid - 6.8, RACKS.depth - 0.48, RACKS.h + 2.1, 13.6, 2, printed(canvasTexture(1024, 150, drawPlaque("COMPUTE · please do not hug", "#ffffff", "#2d3344"))));
+    // A sign on the racks' top edge until then, where the screen will go.
+    const mid = RACKS.u0 + (RACKS.n * (RACKS.w + RACKS.gap) - RACKS.gap) / 2;
+    const { w, h } = COMPUTE_SIGN;
+    b.box(mid - w / 2, RACKS.depth - 0.9, RACKS.h - 0.1, w, 0.4, h, mat("#ffffff", { rough: 0.5 }), 0.1);
+    const tex = canvasTexture(1024, Math.round((1024 * h) / w), drawPanelSign("COMPUTE ZONE", "please do not hug the GPUs", "#ffffff", "#2d3344", BRAND.lime));
+    b.pic("L", mid - w / 2 + 0.1, RACKS.depth - 0.48, RACKS.h - 0.1 + h - 0.1, w - 0.2, h - 0.2, printed(tex));
   }
 }
 
@@ -439,9 +454,35 @@ function tag(s: Builder, seat: Pick<Seat, "w" | "d">, text: string, color: strin
   s.pic("L", seat.w / 2 - 4.4, seat.d - 1.35, T + 1.5, 3.4, 1.4, printed(canvasTexture(256, 104, drawPlaque(text, color, "#2a2f40"))));
 }
 
-function doorPlate(b: Builder, text: string) {
-  const { doorU0, doorU1, v } = OFFICE;
-  b.pic("L", doorU0 + 0.3, v + 0.3, 15.2, doorU1 - doorU0 - 0.6, 1.9, printed(canvasTexture(512, 208, drawPlate(text))));
+/** The name sign over the office door, hung from the glass wall's top rail. */
+function doorSign(b: Builder, text: string) {
+  const { u0, w, z0, h } = DOOR_SIGN;
+  const v = OFFICE.v + 0.1;
+  const alu = mat("#b8bfcc", { metal: 0.7, rough: 0.35 });
+  const top = LAB.wall - 4.6;
+  for (const du of [1, w - 1]) b.limb([u0 + du, v + 0.15, z0 + h], [u0 + du, v + 0.15, top], 0.07, alu);
+  b.box(u0, v, z0, w, 0.3, h, mat("#e6e8f0", { rough: 0.5 }), 0.1);
+  b.pic("L", u0 + 0.1, v + 0.32, z0 + h - 0.1, w - 0.2, h - 0.2, printed(canvasTexture(1024, Math.round((1024 * h) / w), drawPlate(text))));
+}
+
+/** The promotions he has, one frame each in its reserved spot under the stripe. */
+const CERTIFICATES = [
+  ["senior", "SENIOR", "Engineer"],
+  ["staff", "STAFF", "Engineer"],
+  ["principal", "PRINCIPAL", "Vibes Researcher"],
+  ["fellow", "FELLOW", "of Alignment"],
+] as const;
+
+function certificates(b: Builder, own: Set<string>) {
+  const { u0, w, gap, z0, h } = CERTS;
+  const frame = mat("#2d3344", { rough: 0.5 });
+  CERTIFICATES.forEach(([id, title, line], i) => {
+    if (!own.has(id)) return;
+    const u = u0 + i * (w + gap);
+    b.box(u, 0, z0, w, 0.35, h, frame, 0.08);
+    const tex = canvasTexture(512, Math.round((512 * (h - 0.5)) / (w - 0.5)), drawCertificate(title, line));
+    b.pic("L", u + 0.25, 0.37, z0 + h - 0.25, w - 0.5, h - 0.5, printed(tex));
+  });
 }
 
 /** A whiteboard beside his seat: on wheels, or on the office wall. */
@@ -451,9 +492,10 @@ function board(b: Builder, seat: Seat, owned: boolean) {
   const g = b.child();
   g.group.position.set(p.u, 0, p.v);
   g.group.rotation.y = p.yaw;
-  const W = 9;
-  const H = 6;
-  const z0 = p.wall ? 9 : 6.5;
+  // On the office's back wall it hangs high (see layout.ts); on wheels, at standing height.
+  const W = p.wall ? 8 : 9;
+  const H = p.wall ? 5.4 : 6;
+  const z0 = p.wall ? 19 : 6.5;
   const alu = mat("#c3c8d4", { metal: 0.7, rough: 0.3 });
   if (!p.wall) {
     for (const du of [-W / 2 + 0.2, W / 2 - 0.6]) {
@@ -557,7 +599,8 @@ function hero(s: Builder, seat: Seat, index: number, own: Set<string>, onFrame: 
     p.setTyping(live.data?.working ?? false);
     p.frame(f);
   });
-  you.el.textContent = `You · ${TITLES[index]}`;
+  // In the glass office the sign over the door already says who he is; a long chip would cover it.
+  you.el.textContent = index === 4 ? "You" : `You · ${TITLES[index]}`;
   you.follow(p.group, 17);
   you.show(true);
 }
