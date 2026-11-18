@@ -25,6 +25,7 @@ import {
   plant,
   printed,
   rack,
+  roomShell,
   unlit,
 } from "../../scene3d";
 import type { Cell, FrameInfo, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
@@ -129,30 +130,21 @@ export function setupLab(host: SceneHost): SceneUpdate<LabData> {
 /** Floor of carpet tiles and two pale walls with a lime stripe: a lab, not a bedroom. */
 function buildShell(b: Builder) {
   const { u: N, v: M, wall: H } = LAB;
-  const T = 1.2;
-  const F = 1.4;
   const carpet = canvasTexture(512, 512, drawCarpet);
   carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping;
   carpet.repeat.set(N / 24, M / 24);
-  const top = new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.95 });
-  const side = mat("#4a5168");
-  const sideDark = mat("#3a4054");
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(N + T, F, M + T), [side, side, top, sideDark, side, sideDark]);
-  floor.position.set((N - T) / 2, -F / 2, (M - T) / 2);
-  b.add(floor);
-  const wallL = mat("#d5dae5", { rough: 0.9 });
-  const wallR = mat("#dde1ea", { rough: 0.9 });
-  const cap = mat("#f7f8fb", { rough: 0.9 });
-  const lw = new THREE.Mesh(new THREE.BoxGeometry(T, H + F, M), [wallL, cap, cap, cap, cap, cap]);
-  lw.position.set(-T / 2, (H - F) / 2, M / 2);
-  b.add(lw);
-  const rw = new THREE.Mesh(new THREE.BoxGeometry(N + T, H + F, T), [cap, cap, cap, cap, wallR, cap]);
-  rw.position.set((N - T) / 2, (H - F) / 2, -T / 2);
-  b.add(rw);
-  // Skirting, and the brand stripe along the right-hand wall.
-  const skirt = mat("#c9cfdb");
-  b.box(0, 0, 0, N, 0.3, 1, skirt, 0.05);
-  b.box(0, 0, 0, 0.3, M, 1, skirt, 0.05);
+  // The kit's shell: the walls stand on the slab, so their ends and the slab edge never share a plane (no corner flicker).
+  roomShell(b, {
+    size: [N, M],
+    wall: H,
+    floorTop: new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.95 }),
+    slab: ["#4a5168", "#3a4054"],
+    wallMaterials: [mat("#d5dae5", { rough: 0.9 }), mat("#dde1ea", { rough: 0.9 })],
+    trim: "#f7f8fb",
+    skirt: "#c9cfdb",
+    skirtHeight: 1,
+  });
+  // The brand stripe along the right-hand wall.
   b.box(OFFICE.u, 0, 11.6, SIGN.u0 + SIGN.w + 1.5 - OFFICE.u, 0.15, 0.5, mat(BRAND.lime, { rough: 0.5 }), 0.03);
   b.box(OFFICE.u, 0, 12.3, SIGN.u0 + SIGN.w + 1.5 - OFFICE.u, 0.15, 0.25, mat(BRAND.indigo, { rough: 0.5 }), 0.03);
 }
