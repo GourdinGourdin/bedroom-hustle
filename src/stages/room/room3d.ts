@@ -55,8 +55,18 @@ export interface RoomData {
   arrival: Arrival;
 }
 
+/**
+ * The camera frames a box reaching a little below the floor, so the room
+ * sits above the "Post a thread" pill in the bottom-left corner. On a narrow
+ * view (phones) the pill takes a bigger share of the view, so the box
+ * reaches further down.
+ */
+const BOUNDS = { min: [-1.2, -1.2, -6], max: [ROOM.size, ROOM.size, ROOM.wall] } as const;
+const NARROW_PX = 560;
+const NARROW_BOUNDS = { min: [-1.2, -1.2, -15], max: [ROOM.size, ROOM.size, ROOM.wall] } as const;
+
 export const ROOM_OPTIONS: SceneHostOptions = {
-  camera: { bounds: { min: [-1.2, -1.2, -1.4], max: [ROOM.size, ROOM.size, ROOM.wall] }, padding: 0.025, sway: 1.2 },
+  camera: { bounds: { min: [...BOUNDS.min], max: [...BOUNDS.max] }, padding: 0.025, sway: 1.2 },
   lights: { keyFrom: [14, 64, 56], fillFrom: [80, 20, 30] },
   background: "#1d1f26",
   exposure: 1.25,
@@ -88,8 +98,18 @@ export function setupRoom(host: SceneHost): SceneUpdate<RoomData> {
   const screen = { last: -1, lastSlow: -1, progress: -1, desktop: 0 };
   const buzz = threadReaction(host);
 
+  // Framed on the first frame with a width, so a framing left on the shared options by an earlier visit never sticks.
+  let narrow: boolean | null = null;
+
   return (data, f) => {
     latest = data;
+    const width = host.renderer.domElement.clientWidth;
+    const isNarrow = width < NARROW_PX;
+    if (width > 0 && isNarrow !== narrow) {
+      narrow = isNarrow;
+      const box = isNarrow ? NARROW_BOUNDS : BOUNDS;
+      host.frameBounds({ min: [...box.min], max: [...box.max] });
+    }
     const mix = arrivalMix(data.arrival, performance.now());
     screen.desktop = mix;
     const cam = host.camera;
