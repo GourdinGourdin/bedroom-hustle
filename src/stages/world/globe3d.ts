@@ -355,6 +355,8 @@ function route(points: readonly LonLat[], radius: number): THREE.Vector3[] {
   return out;
 }
 
+/** Below this view width, in CSS pixels, landmarks go without their labels. */
+const LABEL_MIN_WIDTH = 480;
 /** How long a new purchase takes to arrive, in seconds. */
 const ARRIVAL_SECONDS = 1.2;
 /** How long the globe holds a new landmark in view, in seconds. */
@@ -618,7 +620,7 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
   const anchors = MARKETS.map((m) => {
     const o = new THREE.Object3D();
     // Just north of the hub, so the chip clears the progress ring.
-    o.position.copy(dir(m.hub[0], m.hub[1] + 7.5).multiplyScalar(R * 1.04));
+    o.position.copy(dir(...(m.chip ?? [m.hub[0], m.hub[1] + 7.5])).multiplyScalar(R * 1.04));
     spinB.group.add(o);
     return o;
   });
@@ -880,11 +882,12 @@ export function setupGlobe(host: SceneHost): SceneUpdate<GlobeData> {
     }
     host.root.group.updateMatrixWorld();
 
-    // Landmark labels, on the visible side.
+    // Landmark labels, on the visible side; left out on a phone-sized view, where they would crowd the market chips.
+    const roomy = canvas.clientWidth >= LABEL_MIN_WIDTH;
     for (const s of sites) {
       s.mount.group.getWorldPosition(tmp);
       const facing = tmp.normalize().dot(camDir);
-      s.label.show(owned.has(s.l.id) && facing > 0.25);
+      s.label.show(roomy && owned.has(s.l.id) && facing > 0.25);
       s.label.el.style.opacity = String(Math.max(0, Math.min(1, (facing - 0.25) * 4)));
     }
   };

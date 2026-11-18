@@ -482,7 +482,7 @@ export const LANDMARKS: readonly Landmark[] = [
   { id: "datacentre", label: "Data centre", at: [-18.5, 64.8], turn: 0, lean: 30, foot: 0.85, build: datacentre },
   { id: "reactor", label: "Nuclear plant", at: [125, -24.5], turn: 0, lean: 36, foot: 0.95, build: reactor },
   { id: "hq", label: "World HQ", at: [-106, 28.5], turn: 0, lean: 36, foot: 0.85, build: hq },
-  { id: "campus", label: "Campus", at: [-123, 57.5], turn: 0.0, lean: 28, foot: 1.2, build: campus },
+  { id: "campus", label: "Campus", at: [-135, 61], turn: 0.0, lean: 28, foot: 1.2, build: campus },
   { id: "yacht", label: "Superyacht", at: [68, -20], sea: true, turn: 0.25, lean: 14, foot: 0.4, build: yacht },
   { id: "island", label: "Private island", at: [-150, -14], sea: true, turn: 0.0, lean: 0, foot: 1.5, build: island },
 ];
