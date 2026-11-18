@@ -10,30 +10,74 @@
  * route, the chip says how many); the colony worked by hand has one bright
  * ship travelling out as the work progresses. An anomaly is a pulsing
  * signal on the map with a countdown ring to click. Every equipment and
- * wonder adds something to the map.
+ * wonder is built somewhere on the map, sized for the framing current when
+ * it is usually bought (megastructures.ts), with a tag naming it for a few
+ * seconds after it is bought.
+ *
+ * The player can zoom (wheel, pinch, the +/- buttons): the camera then
+ * magnifies part of the automatic framing, never beyond limits, and the
+ * reset button (or founding a colony) eases back to it.
  */
 import * as THREE from "three";
 import { GIG_COLORS, W, keepInLight } from "../../scene3d";
 import type { FrameInfo, SceneHost, SceneHostOptions, SceneLabel, SceneUpdate } from "../../scene3d";
 import {
-  BELT, BELT_ROCK, EARTH, EUROPA_ORBIT, JUPITER, MARS, MOON_ORBIT, ORBITS, PROXIMA, PROXIMA_B_ORBIT, RADIUS, SATURN, SUN, TITAN_ORBIT,
-  TRAPPIST, YOUR_STAR, displayScale, frameFor,
+  BELT, BELT_ROCK, EARTH, EUROPA_ORBIT, JUPITER, LOGO_ROCK, LOOP_HEADING, MARS, MOON_ORBIT, ORBITS, PROXIMA, PROXIMA_B_ORBIT, RADIUS, SATURN,
+  HQ_SPOT, SIMULATION, SUN, TITAN_ORBIT, TRAPPIST, UPGRADE_SHARE, WORMHOLE, displayScale, frameWith, upgradeViewR,
 } from "./layout";
 import type { Frame, P3, Satellite } from "./layout";
+import { dysonSwarm, launchLoop, logoAsteroid, marsElevator, neonRing, orbitalHq, starlightBottle, wormhole } from "./megastructures";
 import {
-  anomalyPiece, asteroidBelt, circleLine, colonyBase, dysonSwarm, elevator, flatRing, glowSprite, launchTower, planet, rings, rng, skyTexture,
-  simulationCube, softDot, starBody, starDust, station, wormhole,
+  anomalyPiece, asteroidBelt, circleLine, colonyBase, flatRing, glowSprite, planet, rings, rng, skyTexture, simulationCube, softDot, starBody,
+  starDust,
 } from "./space";
 import type { Body } from "./space";
 
-/** Turning the map: written by the view's pointer handlers, read every frame. */
+/**
+ * A zoom asked for by the view, in client pixels. The map point under
+ * `from` ends up under `to` (a pinch that also moves), magnified `factor`
+ * times; with neither, the zoom is about the middle of the view. `smooth`
+ * eases there (the +/- buttons) instead of jumping (wheel and pinch).
+ */
+export interface ZoomInput {
+  factor: number;
+  from?: { x: number; y: number };
+  to?: { x: number; y: number };
+  smooth?: boolean;
+}
+
+/** Turning and zooming the map: written by the view's input handlers, read every frame. */
 export interface MapNav {
   /** Radians the map is turned. */
   angle: number;
   /** Radians per second, while coasting after a drag. */
   spin: number;
   dragging: boolean;
+  /** Zooms asked for since the last frame; the scene empties the list. */
+  zoom: ZoomInput[];
+  /** Set by the view to ease back to the automatic framing; the scene clears it. */
+  reset: boolean;
+  /** Told when the view leaves (true) or returns to (false) the automatic framing. */
+  onZoomed?: (zoomed: boolean) => void;
 }
+
+/** Short names for the tag shown over a new purchase. */
+export const UPGRADE_TAGS: Record<string, string> = {
+  "orbital-hq": "Orbital HQ",
+  launchpad: "Launch loop",
+  "moon-logo": "Logo asteroid",
+  "space-elevator": "Mars elevator",
+  ring: "Jupiter's new ring",
+  star: "Starlight bottling",
+  dyson: "Dyson swarm",
+  wormhole: "Wormhole toll booth",
+  simulation: "The simulation",
+};
+
+/** How much closer than the automatic framing the player may zoom: the view keeps at least this share of its radius. */
+const ZOOM_IN_SHARE = 0.06;
+/** How far out past the automatic framing the player may zoom. */
+const ZOOM_OUT = 0.7;
 
 export interface StarMapData {
   /** Per colony, in colony order: founded yet. */
@@ -61,7 +105,7 @@ export const START_ANGLE = Math.PI * 0.9;
 export const PLACE_NAMES = ["Moon", "Mars", "Asteroid belt", "Europa", "Titan", "Proxima b", "TRAPPIST-1"] as const;
 
 export const STAR_MAP_OPTIONS: SceneHostOptions = {
-  camera: { bounds: boundsOf(frameFor(1)), elevation: 40, azimuth: 45, padding: 0.04, sway: 0.8 },
+  camera: { bounds: boundsOf(frameWith(1, [])), elevation: 40, azimuth: 45, padding: 0.04, sway: 0.8 },
   lights: { sky: "#6f7fb8", ground: "#141420", hemi: 0.55, keyColor: "#fff1dc", keyIntensity: 0.35, keyFrom: [0, 0, 400], fillIntensity: 0.7, fillFrom: [300, 300, 200] },
   background: "#05060c",
   exposure: 1.15,
@@ -163,9 +207,7 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
   const saturn = planet("saturn", RADIUS.saturn, "#f3dca0");
   saturn.group.position.copy(v3(SATURN));
   saturn.group.rotation.z = 0.35;
-  const plainRings = rings(RADIUS.saturn * 1.35, RADIUS.saturn * 2.3, false);
-  const brandRings = rings(RADIUS.saturn * 1.35, RADIUS.saturn * 2.3, true);
-  saturn.fixed.add(plainRings, brandRings);
+  saturn.fixed.add(rings(RADIUS.saturn * 1.35, RADIUS.saturn * 2.3));
   const titan = planet("titan", RADIUS.titan, "#ffb35a");
   const proxima = starBody("dwarf", RADIUS.dwarf, "#ff6a3d");
   proxima.group.position.copy(v3(PROXIMA));
@@ -259,37 +301,46 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
   const heads = makePoints(7 * LIGHTS_PER_ROUTE + 12, 11);
   const trails = makePoints((7 * LIGHTS_PER_ROUTE + 12) * TRAIL, 5);
 
-  // ---- what the player bought
-  const tower = launchTower(RADIUS.earth);
-  earth.fixed.add(tower);
-  const lift = elevator(RADIUS.earth);
-  lift.rotation.z = -0.35;
-  earth.fixed.add(lift);
-  const hq = station(RADIUS.earth * 0.42);
-  earth.fixed.add(hq);
-  const swarm = dysonSwarm(RADIUS.sun, 260);
+  // ---- what the player bought, each where the camera is when it is usually bought
+  const hq = orbitalHq();
+  const loop = launchLoop();
+  loop.group.rotation.y = -LOOP_HEADING;
+  const loopMid = new THREE.Object3D();
+  loopMid.position.set(0.55, 0, 0);
+  loop.group.add(loopMid);
+  const logoRock = logoAsteroid();
+  const lift = marsElevator();
+  const liftFoot = new THREE.Object3D();
+  liftFoot.position.y = -1.1;
+  lift.group.add(liftFoot);
+  const jupiterRing = neonRing(1.75, UPGRADE_SHARE.ring);
+  jupiterRing.group.scale.setScalar(RADIUS.jupiter);
+  jupiterRing.group.rotation.set(0.38, 0, 0.22);
+  jupiter.fixed.add(jupiterRing.group);
+  const bottle = starlightBottle();
+  const bottleFoot = new THREE.Object3D();
+  bottleFoot.position.y = -1.3;
+  bottle.group.add(bottleFoot);
+  const swarm = dysonSwarm(UPGRADE_SHARE.swarm, 420);
+  swarm.group.scale.setScalar(RADIUS.sun);
   sun.fixed.add(swarm.group);
-  const hole = wormhole(RADIUS.earth * 0.75);
-  earth.fixed.add(hole.group);
-  hole.group.position.set(-RADIUS.earth * 3.6, RADIUS.earth * 0.8, RADIUS.earth * 1.4);
-  const moonLogo = new THREE.Mesh(
-    new THREE.CircleGeometry(RADIUS.moon * 0.62, 32),
-    new THREE.MeshBasicMaterial({ map: logoTexture(), transparent: true, toneMapped: false, depthWrite: false }),
+  // The swarm's power, beamed to Earth for the chatbot.
+  const beam = new THREE.Group();
+  beam.add(
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([v3(SUN), v3(EARTH)]),
+      new THREE.LineBasicMaterial({ color: "#7fc4ff", transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }),
+    ),
   );
-  const moonLogoGlow = glowSprite("#ffc94d", RADIUS.moon * 2.6, 0.32);
-  moon.fixed.add(moonLogo, moonLogoGlow);
-  const yourStar = new THREE.Group();
-  yourStar.add(glowSprite("#ffd56a", 16, 1), glowSprite("#ffffff", 5, 0.9), spikes("#ffe6a0", 26));
-  yourStar.position.copy(v3(YOUR_STAR));
-  map.add(yourStar);
-  const yourStarDrop = dropLine(YOUR_STAR, "#ffd56a");
-  const yourStarLabel = host.label("scene3d-label uni-chip uni-chip-gold");
-  yourStarLabel.el.textContent = "★ Your Star™";
-  yourStarLabel.follow(yourStar, 9);
+  const beamPulses = Array.from({ length: 6 }, () => {
+    const p = glowSprite("#9fd8ff", 1, 0.95);
+    beam.add(p);
+    return p;
+  });
+  map.add(beam);
+  const hole = wormhole();
   const sim = simulationCube();
-  map.add(sim.group);
-  // Rockets leaving the launch pad: a few points in flight at once.
-  const rockets = makePoints(5 * 4, 6);
+  for (const piece of [hq.group, loop.group, logoRock.group, lift.group, bottle.group, hole.group, sim.group]) map.add(piece);
 
   // ---- the anomaly
   const anomaly = anomalyPiece();
@@ -324,9 +375,15 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     latest.claim();
   });
 
-  // ---- camera state
+  // ---- tags naming a new purchase for a few seconds
+  const tags = new Map<string, { label: SceneLabel; at: number }>();
+  let ownedBefore: Set<string> | null = null;
+  const TAG_SECONDS = 7;
+
+  // ---- camera state: the automatic framing (`view`), and the player's zoom over it
   let view: Frame | null = null;
   let target: Frame | null = null;
+  let targetKey = "";
   let from: Frame | null = null;
   let moveT = 1;
   let fadeT = 1;
@@ -336,6 +393,12 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
   host.overlay.appendChild(fade);
   let clock = 0;
   let lastFramed = "";
+  /** Magnification `k` and the centre's offset from the automatic one (map units), now and where they are easing to. */
+  const zoom = { k: 1, du: 0, dv: 0, tk: 1, tdu: 0, tdv: 0, reported: false };
+  const raycaster = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ndc = new THREE.Vector2();
+  const hit = new THREE.Vector3();
 
   const frameView = (f: Frame) => {
     const key = `${f.u.toFixed(3)},${f.v.toFixed(3)},${f.r.toFixed(3)},${f.z.toFixed(3)}`;
@@ -344,8 +407,8 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     host.frameBounds(boundsOf(f));
   };
 
-  const satellite = (parent: Body, parentDisplay: number, child: Body, childDisplay: number, s: Satellite, t: number, out: THREE.Vector3) => {
-    const orbit = Math.max(s.orbit, parentDisplay * 1.7 + childDisplay * 1.6);
+  const satellite = (parent: Body, parentDisplay: number, child: Body, childDisplay: number, s: Satellite, t: number, out: THREE.Vector3, clear = 1.7) => {
+    const orbit = Math.max(s.orbit, parentDisplay * clear + childDisplay * 1.6);
     const a = (s.phase * Math.PI) / 180 + (t / s.period) * Math.PI * 2;
     out.set(Math.cos(a) * orbit, 0, Math.sin(a) * orbit).add(parent.group.position);
     child.group.position.copy(out);
@@ -379,17 +442,24 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       } else if (!still) nav.angle += f.dt * 0.012;
     }
 
-    // ---- framing: pull back when a colony is founded
+    // ---- framing: pull back when a colony is founded (or something is built out of view)
     const founded = Math.max(1, data.founded.filter(Boolean).length);
-    const goal = frameFor(founded);
+    const goalKey = `${founded}|${data.owned.join(",")}`;
     if (!view || !target) {
-      view = goal;
-      target = goal;
-    } else if (goal !== target) {
-      from = { ...view };
-      target = goal;
-      moveT = 0;
-      if (still) fadeT = 0;
+      view = frameWith(founded, data.owned);
+      target = view;
+      targetKey = goalKey;
+    } else if (goalKey !== targetKey) {
+      targetKey = goalKey;
+      const goal = frameWith(founded, data.owned);
+      if (goal.u !== target.u || goal.v !== target.v || goal.r !== target.r || goal.z !== target.z) {
+        from = { ...view };
+        target = goal;
+        moveT = 0;
+        if (still) fadeT = 0;
+        // A pull-back is worth seeing whole: the player's zoom eases out.
+        nav.reset = true;
+      }
     }
     if (still && fadeT < 1) {
       // A fade: out, jump, back in.
@@ -412,10 +482,14 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       fade.style.opacity = "0";
     }
     const R = view.r;
-    pivot.position.copy(W(view.u, view.v, 0));
-    map.position.copy(W(-view.u, -view.v, 0));
+
+    // ---- the player's zoom, on top of the automatic framing
+    applyZoom(nav, view, still ? 1 : 1 - Math.exp(-f.dt * 8));
+    const shown: Frame = { u: view.u + zoom.du, v: view.v + zoom.dv, r: R / zoom.k, z: view.z / zoom.k };
+    pivot.position.copy(W(shown.u, shown.v, 0));
+    map.position.copy(W(-shown.u, -shown.v, 0));
     pivot.rotation.y = nav.angle;
-    frameView(view);
+    frameView(shown);
 
     // ---- the sky behind, filling the view; it slides as the map turns
     const cam = host.camera;
@@ -446,11 +520,12 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     const proximaBR = scaleBody(proximaB, SHARE.exo);
     scaleBody(trappist, SHARE.dwarf);
     belt.scale(Math.max(1, (R / 104) * 0.9));
-    yourStar.scale.setScalar(Math.max(1, R / 160));
+    const owned = new Set(data.owned);
 
     const orbitR = [
       satellite(earth, earthR, moon, moonR, MOON_ORBIT, t, tmp),
-      satellite(jupiter, jupiterR, europa, europaR, EUROPA_ORBIT, t, tmp),
+      // Europa's orbit clears Jupiter's ring once there is one.
+      satellite(jupiter, jupiterR, europa, europaR, EUROPA_ORBIT, t, tmp, owned.has("ring") ? UPGRADE_SHARE.ring + 0.5 : 1.7),
       satellite(saturn, saturnR, titan, titanR, TITAN_ORBIT, t, tmp),
       satellite(proxima, proximaR, proximaB, proximaBR, PROXIMA_B_ORBIT, t, tmp),
     ];
@@ -489,7 +564,6 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     });
 
     // ---- colonies
-    const owned = new Set(data.owned);
     const earthPos = earth.group.position;
     let headCount = 0;
     let trailCount = 0;
@@ -567,30 +641,6 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       }
     });
 
-    // Rockets from the launch pad: little lights climbing away from Earth.
-    let rocketCount = 0;
-    if (owned.has("launchpad") && !still) {
-      const rp = rockets.geometry.attributes.position as THREE.BufferAttribute;
-      const rc = rockets.geometry.attributes.color as THREE.BufferAttribute;
-      for (let k = 0; k < 4; k++) {
-        const p = (f.t / 3.2 + k / 4) % 1;
-        const a = k * 1.9;
-        for (let j = 0; j < 4; j++) {
-          const q = Math.max(0, p - j * 0.03);
-          const h = earthR * (1.05 + q * 4.5);
-          const sway = q * q * earthR * 2.5;
-          tmp.set(Math.cos(a) * sway, h, Math.sin(a) * sway).add(earthPos);
-          rp.setXYZ(rocketCount, tmp.x, tmp.y, tmp.z);
-          const fadeK = (1 - p) * (1 - j * 0.25);
-          rc.setXYZ(rocketCount, fadeK, 0.8 * fadeK, 0.45 * fadeK);
-          rocketCount++;
-        }
-      }
-      rp.needsUpdate = true;
-      rc.needsUpdate = true;
-    }
-    rockets.geometry.setDrawRange(0, rocketCount);
-
     headPos.needsUpdate = true;
     headCol.needsUpdate = true;
     trailPos.needsUpdate = true;
@@ -599,54 +649,209 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
     trails.geometry.setDrawRange(0, trailCount);
 
     // ---- what the player bought
-    tower.visible = owned.has("launchpad");
-    lift.visible = owned.has("space-elevator");
-    if (lift.visible) {
-      const car = lift.getObjectByName("car")!;
-      const h = lift.userData.height as number;
-      const p = still ? 0.4 : 0.5 + 0.5 * Math.sin(f.t * 0.6);
-      car.position.y = RADIUS.earth + h * p;
-    }
-    hq.visible = owned.has("orbital-hq");
-    if (hq.visible) {
-      const a = 0.8 + t * 0.25;
-      const d = RADIUS.earth * 2.1;
-      hq.position.set(Math.cos(a) * d, RADIUS.earth * 0.9, Math.sin(a) * d);
-      hq.rotation.set(0.35, t * 0.6, 0.2);
-    }
-    swarm.group.visible = owned.has("dyson");
-    if (swarm.group.visible) swarm.frame(t);
-    hole.group.visible = owned.has("wormhole");
-    if (hole.group.visible) {
-      hole.swirl.rotation.z = -t * 1.4;
-      hole.group.lookAt(host.camera.position);
-    }
-    const logo = owned.has("moon-logo");
-    moonLogo.visible = logo;
-    moonLogoGlow.visible = logo;
-    if (logo) {
-      // The logo sits on the Moon's side that faces the camera.
-      moonLogo.position.copy(moon.fixed.worldToLocal(tmp.copy(host.camera.position))).normalize().multiplyScalar(RADIUS.moon * 1.03);
-      moonLogo.lookAt(host.camera.position);
-    }
-    brandRings.visible = owned.has("ring");
-    plainRings.visible = !brandRings.visible;
-    const star = owned.has("star");
-    yourStar.visible = star;
-    yourStarDrop.visible = star;
-    sim.group.visible = owned.has("simulation");
-    if (sim.group.visible) {
-      sim.group.position.copy(W(SIM_AT[0], SIM_AT[1], 0)).setY(R * 0.2);
-      sim.group.scale.setScalar((R * 0.16) / 34);
-      sim.frame(f.t, still, -nav.angle);
-    }
+    updatePurchases(owned, R, t, f.t, still, nav.angle);
 
     // ---- the anomaly
     updateAnomaly(data, f, R);
 
-    // ---- chips: names and fleet counts, decluttered so none overlap
-    updateChips(data, star);
+    // ---- tags naming new purchases, then chips: names and fleet counts, decluttered so none overlap
+    updateTags(data.owned, f.t);
+    updateChips(data, R);
   };
+
+  // ------------------------------------------------------------ zoom
+
+  /** The map point (u, v) under a point of the screen, in client pixels. */
+  function mapPointAt(x: number, y: number, out: { u: number; v: number }) {
+    const box = host.renderer.domElement.getBoundingClientRect();
+    ndc.set(((x - box.left) / Math.max(1, box.width)) * 2 - 1, -(((y - box.top) / Math.max(1, box.height)) * 2 - 1));
+    raycaster.setFromCamera(ndc, host.camera);
+    if (!raycaster.ray.intersectPlane(plane, hit)) return false;
+    map.worldToLocal(hit);
+    out.u = hit.x;
+    out.v = hit.z;
+    return true;
+  }
+
+  /** Applies the zoom inputs waiting in `nav` to the zoom over the automatic frame `auto`, then eases by `ease`. */
+  function applyZoom(nav: MapNav, auto: Frame, ease: number) {
+    const kMax = Math.max(1, auto.r / Math.max(4.5, auto.r * ZOOM_IN_SHARE));
+    const clampK = (k: number) => Math.min(kMax, Math.max(ZOOM_OUT, k));
+    const clampOffset = (du: number, dv: number) => {
+      // The centre stays inside the automatic frame, so the map can't be lost.
+      const d = Math.hypot(du, dv);
+      const max = auto.r * 0.85;
+      return d > max ? [(du / d) * max, (dv / d) * max] : [du, dv];
+    };
+    if (nav.reset) {
+      nav.reset = false;
+      zoom.tk = 1;
+      zoom.tdu = 0;
+      zoom.tdv = 0;
+    }
+    const p0 = { u: 0, v: 0 };
+    const p1 = { u: 0, v: 0 };
+    for (const input of nav.zoom) {
+      if (input.smooth) {
+        zoom.tk = clampK(zoom.tk * input.factor);
+        continue;
+      }
+      // A direct zoom (wheel, pinch): from what is on screen now, with no easing.
+      const k1 = clampK(zoom.k * input.factor);
+      const ratio = zoom.k / k1;
+      const cu = auto.u + zoom.du;
+      const cv = auto.v + zoom.dv;
+      let nu = cu;
+      let nv = cv;
+      const a = input.from;
+      if (a && mapPointAt(a.x, a.y, p0)) {
+        const b = input.to ?? a;
+        if (!mapPointAt(b.x, b.y, p1)) Object.assign(p1, p0);
+        // The point that was under `from` lands under `to`.
+        nu = p0.u - (p1.u - cu) * ratio;
+        nv = p0.v - (p1.v - cv) * ratio;
+      }
+      const [du, dv] = clampOffset(nu - auto.u, nv - auto.v);
+      zoom.k = zoom.tk = k1;
+      zoom.du = zoom.tdu = du!;
+      zoom.dv = zoom.tdv = dv!;
+    }
+    nav.zoom.length = 0;
+    zoom.tk = clampK(zoom.tk);
+    const lk = Math.log(zoom.k) + (Math.log(zoom.tk) - Math.log(zoom.k)) * ease;
+    zoom.k = Math.abs(lk - Math.log(zoom.tk)) < 1e-4 ? zoom.tk : Math.exp(lk);
+    zoom.du += (zoom.tdu - zoom.du) * ease;
+    zoom.dv += (zoom.tdv - zoom.dv) * ease;
+    const [du, dv] = clampOffset(zoom.du, zoom.dv);
+    zoom.du = du!;
+    zoom.dv = dv!;
+    const zoomed = Math.abs(zoom.tk - 1) > 0.01 || Math.hypot(zoom.tdu, zoom.tdv) > auto.r * 0.01;
+    if (zoomed !== zoom.reported) {
+      zoom.reported = zoomed;
+      nav.onZoomed?.(zoomed);
+    }
+  }
+
+  // ------------------------------------------------------------ purchases
+
+  function updatePurchases(owned: Set<string>, R: number, t: number, clockT: number, still: boolean, angle: number) {
+    const cam = host.camera.position;
+    const size = (id: string) => upgradeViewR(id, R);
+    hq.group.visible = owned.has("orbital-hq");
+    if (hq.group.visible) {
+      hq.group.position.copy(v3(HQ_SPOT));
+      hq.group.scale.setScalar(size("orbital-hq") * UPGRADE_SHARE.hq);
+      // Face the camera, leaning back so it reads as a wheel, not a coin.
+      hq.group.lookAt(cam);
+      hq.group.rotateX(-0.75);
+      hq.spin.rotation.z = t * 0.25;
+    }
+    loop.group.visible = owned.has("launchpad");
+    if (loop.group.visible) {
+      loop.group.position.copy(earth.group.position);
+      loop.group.scale.setScalar(size("launchpad") * UPGRADE_SHARE.loop);
+      loop.frame(clockT, still);
+    }
+    logoRock.group.visible = owned.has("moon-logo");
+    if (logoRock.group.visible) {
+      logoRock.group.position.copy(v3(LOGO_ROCK));
+      logoRock.group.scale.setScalar(size("moon-logo") * UPGRADE_SHARE.logo);
+      logoRock.rock.rotation.set(t * 0.05, t * 0.08, 0);
+      logoRock.face(cam);
+    }
+    lift.group.visible = owned.has("space-elevator");
+    if (lift.group.visible) {
+      lift.group.position.copy(mars.group.position);
+      lift.group.scale.setScalar(size("space-elevator") * UPGRADE_SHARE.elevator);
+      lift.frame(clockT, still);
+    }
+    jupiterRing.group.visible = owned.has("ring");
+    if (jupiterRing.group.visible && !still) jupiterRing.disc.rotation.z = -t * 0.04;
+    bottle.group.visible = owned.has("star");
+    if (bottle.group.visible) {
+      bottle.group.position.copy(proxima.group.position);
+      bottle.group.position.y -= proxima.radius * proxima.group.scale.x * 0.9;
+      bottle.group.scale.setScalar(R * UPGRADE_SHARE.bottle);
+      bottle.group.rotation.y = -angle;
+      bottle.frame(clockT, still);
+    }
+    swarm.group.visible = owned.has("dyson");
+    beam.visible = swarm.group.visible;
+    if (swarm.group.visible) {
+      swarm.frame(t);
+      const sunR = sun.radius * sun.group.scale.x * 1.2;
+      const earthR = earth.radius * earth.group.scale.x * 1.3;
+      const from = v3(SUN);
+      const to = v3(EARTH);
+      const len = from.distanceTo(to);
+      beamPulses.forEach((p, i) => {
+        const k = still ? (i + 0.5) / beamPulses.length : (clockT * 0.35 + i / beamPulses.length) % 1;
+        const d = sunR + (len - sunR - earthR) * k;
+        p.position.copy(from).lerp(to, d / len);
+        p.scale.setScalar(R * 0.022);
+      });
+    }
+    hole.group.visible = owned.has("wormhole");
+    if (hole.group.visible) {
+      hole.group.position.copy(v3(WORMHOLE));
+      hole.group.scale.setScalar(R * UPGRADE_SHARE.wormhole);
+      hole.group.lookAt(cam);
+      hole.swirl.rotation.z = -t * 1.2;
+      hole.frame(clockT, still);
+    }
+    sim.group.visible = owned.has("simulation");
+    if (sim.group.visible) {
+      sim.group.position.copy(v3(SIMULATION)).setY(R * 0.16);
+      sim.group.scale.setScalar((R * UPGRADE_SHARE.sim * 2) / (34 * 1.12));
+      sim.frame(clockT, still, -angle);
+    }
+  }
+
+  /** Where a purchase's tag hangs: an object and how far below it (map units). */
+  function tagAnchor(id: string, R: number): [THREE.Object3D, number] {
+    switch (id) {
+      case "orbital-hq":
+        return [hq.group, upgradeViewR(id, R) * UPGRADE_SHARE.hq * 1.25];
+      case "launchpad":
+        return [loopMid, R * 0.02];
+      case "moon-logo":
+        return [logoRock.group, upgradeViewR(id, R) * UPGRADE_SHARE.logo * 1.15];
+      case "space-elevator":
+        return [liftFoot, 0];
+      case "ring":
+        return [jupiter.group, jupiter.radius * jupiter.group.scale.x * 2.2];
+      case "star":
+        return [bottleFoot, 0];
+      case "dyson":
+        return [sun.group, sun.radius * sun.group.scale.x * UPGRADE_SHARE.swarm];
+      case "wormhole":
+        return [hole.group, R * UPGRADE_SHARE.wormhole * 1.3];
+      default:
+        return [sim.group, R * UPGRADE_SHARE.sim * 1.2];
+    }
+  }
+
+  function updateTags(ownedNow: readonly string[], now: number) {
+    if (!ownedBefore) ownedBefore = new Set(ownedNow);
+    for (const id of ownedNow) {
+      if (ownedBefore.has(id)) continue;
+      ownedBefore.add(id);
+      const name = UPGRADE_TAGS[id];
+      if (!name) continue;
+      const label = host.label("scene3d-label uni-chip uni-chip-gold uni-tag");
+      label.el.innerHTML = `<span class="uni-tag-new">New</span>${name}`;
+      tags.set(id, { label, at: now });
+    }
+    for (const [id, tag] of tags) {
+      const age = now - tag.at;
+      if (age > TAG_SECONDS) {
+        tag.label.remove();
+        tags.delete(id);
+        continue;
+      }
+      tag.label.el.style.opacity = String(Math.min(1, age * 3, (TAG_SECONDS - age) * 1.5));
+    }
+  }
 
   // ------------------------------------------------------------ anomaly
 
@@ -725,7 +930,7 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
 
   // ------------------------------------------------------------ chips
 
-  function updateChips(data: StarMapData, starOwned: boolean) {
+  function updateChips(data: StarMapData, R: number) {
     const firstUnfounded = data.founded.findIndex((x) => !x);
     const cam = host.camera;
     const box = host.renderer.domElement.getBoundingClientRect();
@@ -772,6 +977,8 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       const y = ((1 - tmp.y) / 2) * box.height;
       const w = c.label.el.offsetWidth || text.length * 7 + 30;
       const h = c.label.el.offsetHeight || 24;
+      // Zoomed in, a colony off screen has no chip (one slid in from the edge would point at nothing).
+      if (x < 0 || x > box.width || y < 0 || y > box.height + h) continue;
       // Slide a chip sideways to keep it inside the view.
       const shift = Math.max(6 - (x - w / 2), Math.min(0, box.width - 6 - (x + w / 2)));
       c.label.el.style.marginLeft = `${shift}px`;
@@ -783,30 +990,31 @@ export function setupStarMap(host: SceneHost): SceneUpdate<StarMapData> {
       }
     }
     colonies.forEach((c, i) => c.label.show(shown.has(i)));
-    // The player's star gets its name tag only where it fits.
-    let starShown = false;
-    if (starOwned) {
-      yourStar.getWorldPosition(tmp);
-      tmp.y += 9 * yourStar.scale.x;
+    // Tags for new purchases hang below them, where no colony chip goes, and only where they fit.
+    for (const [id, tag] of tags) {
+      const [obj, below] = tagAnchor(id, R);
+      obj.getWorldPosition(tmp);
+      tmp.y -= below;
       tmp.project(cam);
       const x = ((tmp.x + 1) / 2) * box.width;
       const y = ((1 - tmp.y) / 2) * box.height;
-      const w = yourStarLabel.el.offsetWidth || 100;
-      const h = yourStarLabel.el.offsetHeight || 24;
-      const rect = { x0: x - w / 2 - 3, x1: x + w / 2 + 3, y0: y - h - 2, y1: y + 2 };
-      starShown = x - w / 2 > 0 && x + w / 2 < box.width && !placed.some((p) => p.x0 < rect.x1 && rect.x0 < p.x1 && p.y0 < rect.y1 && rect.y0 < p.y1);
-      yourStarLabel.follow(yourStar, 9 * yourStar.scale.x);
+      const w = tag.label.el.offsetWidth || 120;
+      const h = tag.label.el.offsetHeight || 24;
+      const shift = Math.max(6 - (x - w / 2), Math.min(0, box.width - 6 - (x + w / 2)));
+      tag.label.el.style.marginLeft = `${shift}px`;
+      tag.label.el.style.marginTop = `${h + 4}px`;
+      tag.label.follow(obj, -below);
+      const rect = { x0: x + shift - w / 2 - 3, x1: x + shift + w / 2 + 3, y0: y + 2, y1: y + h + 6 };
+      const fits = x > 0 && x < box.width && y + h < box.height && !placed.some((p) => p.x0 < rect.x1 && rect.x0 < p.x1 && p.y0 < rect.y1 && rect.y0 < p.y1);
+      if (fits) placed.push(rect);
+      tag.label.show(fits);
     }
-    yourStarLabel.show(starShown);
   }
 }
 
 const PLACE_IDS = ["moon", "mars", "belt", "europa", "titan", "proxima", "trappist"];
 const WHITE = new THREE.Color("#ffffff");
 const SHIP = new THREE.Color("#ffffff");
-/** Where the simulation cube floats: over the inner system, between the Sun and Mars. */
-const SIM_AT: P3 = [-18, 46, 0];
-
 function writeLine(line: THREE.Line, curve: THREE.QuadraticBezierCurve3) {
   const attr = line.geometry.attributes.position as THREE.BufferAttribute;
   const p = new THREE.Vector3();
@@ -815,48 +1023,4 @@ function writeLine(line: THREE.Line, curve: THREE.QuadraticBezierCurve3) {
     attr.setXYZ(i, p.x, p.y, p.z);
   }
   attr.needsUpdate = true;
-}
-
-/** The company logo, painted for the Moon: a gold ring and a dot. */
-function logoTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext("2d")!;
-  ctx.strokeStyle = "#ffd56a";
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.arc(128, 128, 90, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = "#ffd56a";
-  ctx.beginPath();
-  ctx.arc(128, 128, 34, 0, Math.PI * 2);
-  ctx.fill();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** A four-pointed sparkle, as a sprite. */
-function spikes(color: string, size: number): THREE.Sprite {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext("2d")!;
-  const g = ctx.createLinearGradient(0, 64, 128, 64);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.5, "rgba(255,255,255,1)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 62, 128, 4);
-  const g2 = ctx.createLinearGradient(64, 0, 64, 128);
-  g2.addColorStop(0, "rgba(255,255,255,0)");
-  g2.addColorStop(0.5, "rgba(255,255,255,1)");
-  g2.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g2;
-  ctx.fillRect(62, 0, 4, 128);
-  const t = new THREE.CanvasTexture(c);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  s.scale.set(size, size, 1);
-  return s;
 }

@@ -7,6 +7,10 @@ import type { StageBalance } from "../../rules/rules";
  * automation is fleets that work them, and the last item of its lifestyle
  * ladder is the final goal, which completes the run.
  *
+ * Infrastructure and wonders are built where the camera is when they become
+ * affordable: by Earth first, then the belt, Mars and Jupiter, then the Sun,
+ * Proxima and the space between the stars (see upgrades.ts).
+ *
  * Prices, payouts and growth rates are built by prototype/economy/build.ts
  * with the stage's settings in prototype/economy/targets.ts (ticket
  * six-stages-3d/10); check them with prototype/economy/play-game.ts.
@@ -44,16 +48,16 @@ export const balance: StageBalance = {
     { id: "brand", name: "Ads projected on the night sky", baseCost: 120_000_000_000_000, costGrowth: 1.0927, payoutBoostPerLevel: 0.03, affects: ["moon", "mars", "belt", "europa", "titan", "proxima", "trappist"] },
   ],
   equipment: [
-    { id: "launchpad", name: "Launch pad in the founder's backyard", price: 310_000_000_000_000_000, speedMultiplier: 1.25 },
-    { id: "space-elevator", name: "Space elevator (stairs under review)", price: 40_000_000_000_000_000_000, speedMultiplier: 1.5 },
+    { id: "launchpad", name: "Launch loop: a rollercoaster to orbit", price: 310_000_000_000_000_000, speedMultiplier: 1.25 },
+    { id: "space-elevator", name: "Mars space elevator (stairs under review)", price: 40_000_000_000_000_000_000, speedMultiplier: 1.5 },
     { id: "dyson", name: "Dyson swarm to power the chatbot", price: 1e26, speedMultiplier: 2 },
-    { id: "wormhole", name: "Wormhole with a toll booth", price: 1.8e28, speedMultiplier: 2.5 },
+    { id: "wormhole", name: "Wormhole to TRAPPIST-1, with a toll booth", price: 1.8e28, speedMultiplier: 2.5 },
   ],
   lifestyle: [
-    { id: "orbital-hq", name: "Orbital HQ with a ball pit", price: 6_600_000_000_000_000 },
-    { id: "moon-logo", name: "Logo on the Moon, seen from Earth", price: 2_300_000_000_000_000_000 },
-    { id: "ring", name: "Saturn's rings, rebranded", price: 3.9e21 },
-    { id: "star", name: "A star named after you, trademarked", price: 6.5e25 },
+    { id: "orbital-hq", name: "Orbital HQ with a zero-g ball pit", price: 6_600_000_000_000_000 },
+    { id: "moon-logo", name: "An asteroid, carved into the logo", price: 2_300_000_000_000_000_000 },
+    { id: "ring", name: "A ring for Jupiter, since Saturn has one", price: 3.9e21 },
+    { id: "star", name: "Starlight from Proxima, bottled and resold", price: 6.5e25 },
     { id: "simulation", name: "Simulate a guy learning AI in his bedroom", price: 2.3e29 },
   ],
   /**
