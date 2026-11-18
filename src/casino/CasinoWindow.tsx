@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Window, formatMoney, formatSignedMoney } from "../ui/kit";
 import { clampBet, quickBet } from "./bet";
 import { BlackjackTable } from "./BlackjackTable";
+import { CasinoLogo } from "./CasinoLogo";
 import { BetBar, Chip } from "./parts";
 import { RouletteTable } from "./RouletteTable";
 import "./casino.css";
@@ -64,9 +65,7 @@ export function CasinoWindow({ money, onResult, onClose, reducedMotion }: Casino
     <Window
       title={
         <>
-          <span className="casino-title-chip" aria-hidden="true">
-            <Chip color="red" />
-          </span>
+          <CasinoLogo size={22} className="casino-title-logo" />
           Casino
         </>
       }

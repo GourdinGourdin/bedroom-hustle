@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { CasinoWindow } from "../../casino";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { CasinoLogo, CasinoWindow } from "../../casino";
 import type { StageViewProps } from "../types";
 import { ClaudeWindow } from "./ClaudeWindow";
 import {
@@ -16,6 +17,7 @@ import type { Delivery } from "./desktop";
 import { CLIENT_REPLIES } from "./scripts";
 import { spamPopupDue } from "./spam";
 import { SpamPopup } from "./SpamPopup";
+import { useDesktopDrag } from "./useDesktopDrag";
 import { Wallpaper } from "./wallpaper";
 import "./screen.css";
 
@@ -57,6 +59,15 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
     setSpamOpen(true);
     act({ type: "spamPopupShown" });
   }, [spamDue, act]);
+  const desktopRef = useRef<HTMLDivElement>(null);
+  const drag = useDesktopDrag(desktopRef);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  /** Drag props for the desktop icon `id`: starting a drag selects it, like on a real desktop. */
+  const iconDrag = (id: string) => ({
+    itemRef: drag.itemRef(`icon-${id}`, "icon"),
+    onPress: (event: ReactPointerEvent) => drag.press(`icon-${id}`, event, { onStart: () => setSelected(id) }),
+  });
+  const claudeId = claudeMin ? "claude-min" : "claude";
   const delivery = useDeliveries(view.stats.handGigsCompleted, view.currentGig?.name ?? "", view.currentGig?.payout ?? 0);
 
   const has = (id: string) => view.equipment.some((item) => item.id === id && item.owned) || view.lifestyle.some((item) => item.id === id && item.owned);
@@ -78,7 +89,23 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
     <div className="screen-view" data-pro={pro || undefined}>
       <Wallpaper kind={has("wallpaper") ? "city" : "stock"} still={reducedMotion} />
 
-      <div className="screen-desktop" onPointerDown={(event) => event.target === event.currentTarget && setSelected(null)}>
+      <div
+        className="screen-desktop"
+        ref={desktopRef}
+        onPointerDown={(event) => {
+          if (isBackground(event.target, event.currentTarget)) setSelected(null);
+          setMenu(null);
+        }}
+        onContextMenu={(event) => {
+          if (!isBackground(event.target, event.currentTarget)) return;
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          setMenu({
+            x: Math.min(event.clientX - box.left, box.width - MENU_WIDTH - 8),
+            y: Math.min(event.clientY - box.top, box.height - 48),
+          });
+        }}
+      >
         <nav className="screen-icons" aria-label="Desktop">
           <DesktopIcon
             glyph="claude"
@@ -87,6 +114,7 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             open
             selected={selected === "claude"}
             onSelect={() => setSelected("claude")}
+            {...iconDrag("claude")}
             onOpen={() => {
               setFront("claude");
               setClaudeMin(false);
@@ -95,14 +123,16 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
           <DesktopIcon
             glyph="cards"
             tone="casino"
+            art={<CasinoLogo size={44} className="screen-icon-logo" />}
             label="Casino"
             open={casinoOpen}
             selected={selected === "casino"}
             onSelect={() => setSelected("casino")}
+            {...iconDrag("casino")}
             onOpen={() => (casinoOpen && front === "casino" ? setCasinoOpen(false) : openCasino())}
           />
           {has("editor") && (
-            <DesktopIcon glyph="code" tone="code" label="Code" selected={selected === "code"} onSelect={() => setSelected("code")} className="screen-icon-extra" />
+            <DesktopIcon glyph="code" tone="code" label="Code" selected={selected === "code"} onSelect={() => setSelected("code")} className="screen-icon-extra" {...iconDrag("code")} />
           )}
           {certificates.map((skill) => (
             <DesktopIcon
@@ -114,11 +144,12 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
               selected={selected === skill.id}
               onSelect={() => setSelected(skill.id)}
               className="screen-icon-extra"
+              {...iconDrag(skill.id)}
             />
           ))}
-          <DesktopIcon glyph="doc" tone="doc" label="CV_v7.doc" selected={selected === "cv"} onSelect={() => setSelected("cv")} className="screen-icon-extra" />
-          <DesktopIcon glyph="folder" tone="folder" label="Side projects" selected={selected === "folder"} onSelect={() => setSelected("folder")} className="screen-icon-extra" />
-          <DesktopIcon glyph="trash" tone="trash" label="Trash" selected={selected === "trash"} onSelect={() => setSelected("trash")} className="screen-icon-extra screen-icon-trash" />
+          <DesktopIcon glyph="doc" tone="doc" label="CV_v7.doc" selected={selected === "cv"} onSelect={() => setSelected("cv")} className="screen-icon-extra" {...iconDrag("cv")} />
+          <DesktopIcon glyph="folder" tone="folder" label="Side projects" selected={selected === "folder"} onSelect={() => setSelected("folder")} className="screen-icon-extra" {...iconDrag("folder")} />
+          <DesktopIcon glyph="trash" tone="trash" label="Trash" selected={selected === "trash"} onSelect={() => setSelected("trash")} className="screen-icon-extra screen-icon-trash" {...iconDrag("trash")} />
         </nav>
 
         <aside className="screen-widgets">
@@ -142,6 +173,8 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             onFocus={() => setFront("claude")}
             minimised={claudeMin}
             onToggleMinimised={() => setClaudeMin(!claudeMin)}
+            itemRef={drag.itemRef(claudeId, "window")}
+            onTitlePress={(event, tap) => drag.press(claudeId, event, { onTap: tap })}
           />
           {spamOpen && (
             <SpamPopup
@@ -153,7 +186,15 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
             />
           )}
           {casinoOpen && (
-            <div className="screen-casino" onPointerDown={() => setFront("casino")}>
+            <div
+              className="screen-casino"
+              ref={drag.itemRef("casino", "window")}
+              onPointerDown={(event) => {
+                setFront("casino");
+                const target = event.target as Element;
+                if (target.closest(".window-bar") && !target.closest("button")) drag.press("casino", event);
+              }}
+            >
               <CasinoWindow
                 money={view.money}
                 onResult={(amount) => act({ type: "casinoResult", amount })}
@@ -168,6 +209,21 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
         </div>
 
         <div className="screen-dock-wrap">{dock}</div>
+        {menu && (
+          <div className="screen-menu" role="menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              role="menuitem"
+              className="screen-menu-item"
+              onClick={() => {
+                drag.tidy();
+                setMenu(null);
+              }}
+            >
+              Tidy up desktop
+            </button>
+          </div>
+        )}
         {delivery && <DeliveryToast delivery={delivery} />}
       </div>
 
@@ -193,6 +249,14 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
       />
     </div>
   );
+}
+
+/** The width of the desktop's right-click menu, to keep it on screen. */
+const MENU_WIDTH = 180;
+
+/** True for a press on the empty desktop, not on an icon, window or widget. */
+function isBackground(target: EventTarget, desktop: Element): boolean {
+  return target === desktop || (target instanceof Element && target.matches(".screen-main, .screen-icons, .screen-widgets, .screen-dock-wrap"));
 }
 
 /**

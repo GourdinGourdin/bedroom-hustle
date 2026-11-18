@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampBet, liveStake, maxBet, quickBet } from "./bet";
+import { canAddStake, clampBet, liveStake, maxBet, quickBet } from "./bet";
 
 describe("bets", () => {
   it("allows whole amounts from 1 up to the money in hand", () => {
@@ -23,5 +23,19 @@ describe("bets", () => {
     expect(liveStake(100, 500)).toBe(100);
     expect(liveStake(100, 60.5)).toBe(60);
     expect(liveStake(100, 0)).toBe(0);
+  });
+
+  it("shares the money left between every stake on the table", () => {
+    expect(liveStake(100, 500, 2)).toBe(100);
+    expect(liveStake(100, 150, 2)).toBe(75);
+    expect(liveStake(100, 301, 4)).toBe(75);
+  });
+
+  it("allows a double or split only when the money covers the extra stake", () => {
+    expect(canAddStake(100, 1, 200)).toBe(true);
+    expect(canAddStake(100, 1, 199.9)).toBe(false);
+    expect(canAddStake(100, 2, 300)).toBe(true);
+    expect(canAddStake(100, 2, 299)).toBe(false);
+    expect(canAddStake(0, 1, 1000)).toBe(false);
   });
 });

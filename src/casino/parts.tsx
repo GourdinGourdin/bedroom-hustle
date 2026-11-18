@@ -12,7 +12,18 @@ export function CardBack({ small }: { small?: boolean }) {
 }
 
 /** A playing card, face up or face down. Plays a deal or flip animation when it appears. */
-export function PlayingCard({ card, faceUp, motion }: { card: Card; faceUp: boolean; motion: "deal" | "flip" | "none" }) {
+export function PlayingCard({
+  card,
+  faceUp,
+  motion,
+  sideways,
+}: {
+  card: Card;
+  faceUp: boolean;
+  motion: "deal" | "flip" | "none";
+  /** Laid across the hand, as a casino deals a double-down card. */
+  sideways?: boolean;
+}) {
   if (!faceUp) {
     return (
       <span className="casino-card" data-motion={motion} role="img" aria-label="Face-down card">
@@ -23,7 +34,7 @@ export function PlayingCard({ card, faceUp, motion }: { card: Card; faceUp: bool
   const rank = rankLabel(card.rank);
   const suit = SUIT_SYMBOLS[card.suit];
   return (
-    <span className="casino-card" data-motion={motion} role="img" aria-label={cardName(card)}>
+    <span className="casino-card" data-motion={motion} data-sideways={sideways || undefined} role="img" aria-label={cardName(card)}>
       <span className="casino-card-face" data-red={isRed(card.suit) || undefined} data-court={card.rank >= 11 || undefined}>
         <span className="casino-card-corner" aria-hidden="true">
           <span>{rank}</span>

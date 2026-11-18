@@ -21,6 +21,10 @@ export interface ClaudeWindowProps {
   /** Shrunk to a strip with the gig and its progress, so the desktop shows. */
   minimised: boolean;
   onToggleMinimised: () => void;
+  /** For dragging the window around the desktop by its title bar. */
+  itemRef?: (el: HTMLElement | null) => void;
+  /** A press on the title bar: may become a drag; `tap` works the gig if it was a plain click. */
+  onTitlePress?: (event: React.PointerEvent, tap?: () => void) => void;
 }
 
 /**
@@ -42,6 +46,8 @@ export function ClaudeWindow({
   onFocus,
   minimised,
   onToggleMinimised,
+  itemRef,
+  onTitlePress,
 }: ClaudeWindowProps) {
   const exchange = gig ? exchangeFor(gig.id, handCompleted) : null;
   const frame = gig && exchange ? chatFrame(exchange, gig.progress) : null;
@@ -53,13 +59,17 @@ export function ClaudeWindow({
 
   return (
     <div
+      ref={itemRef}
       className="screen-claude"
       data-pro={pro || undefined}
       data-working={gig ? true : undefined}
       data-min={minimised || undefined}
-      onPointerDown={() => {
+      onPointerDown={(event) => {
         onFocus();
-        if (gig) act({ type: "tap" });
+        const tap = gig ? () => act({ type: "tap" }) : undefined;
+        // The title bar drags the window; a plain click on it still works the gig, on release.
+        if (onTitlePress && (event.target as Element).closest(".window-bar")) onTitlePress(event, tap);
+        else tap?.();
       }}
     >
       <button

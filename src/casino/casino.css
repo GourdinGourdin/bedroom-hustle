@@ -29,8 +29,11 @@
   gap: var(--s2);
 }
 
-.casino-title-chip .casino-chip {
-  --chip: 18px;
+/* The logo: a tile with its own soft shadow, like the desktop's app tiles. */
+.casino-logo {
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
 }
 
 .casino-caps {
@@ -532,6 +535,99 @@
   gap: var(--s2);
 }
 
+/* The player's hands: one across the seat, or two side by side after a split. */
+.casino-spots {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  gap: var(--s2);
+}
+
+.casino-spot-hand {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  border-radius: 12px;
+  transition: opacity var(--step-fast) var(--ease), background-color var(--step-fast) var(--ease);
+}
+
+.casino-seat-player[data-split] .casino-spot-hand {
+  padding: 6px 6px 4px;
+  box-shadow: inset 0 0 0 1.5px rgb(191 240 214 / 0.16);
+}
+
+.casino-hand-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.casino-seat-player[data-split] .casino-seat-foot {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.casino-seat-player[data-split] .casino-spot-hand[data-active] {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 214 110 / 0.85),
+    0 0 18px -4px rgb(255 214 110 / 0.55);
+}
+
+.casino-spot-hand[data-waiting] {
+  opacity: 0.55;
+}
+
+.casino-hand-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.casino-spot-hand[data-outcome="win"] .casino-hand-tag,
+.casino-spot-hand[data-outcome="dealerBust"] .casino-hand-tag,
+.casino-spot-hand[data-outcome="natural"] .casino-hand-tag {
+  color: #0f2d1e;
+  background: var(--c-green2, #5be0a8);
+}
+
+.casino-spot-hand[data-outcome="lose"] .casino-hand-tag,
+.casino-spot-hand[data-outcome="bust"] .casino-hand-tag,
+.casino-spot-hand[data-outcome="dealerNatural"] .casino-hand-tag {
+  background: var(--c-red2);
+}
+
+/* A double-down card is laid across the hand, as at a real table. */
+.casino-card[data-sideways] {
+  rotate: 90deg;
+  margin-left: -8px !important;
+  margin-right: 10px;
+}
+
+/* Double and split: the extra stake under the move's name. */
+.casino-actions .casino-move {
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.1;
+}
+
+.casino-move-cost {
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--money);
+}
+
 /* --- Chip stacks ------------------------------------------------------------ */
 
 .casino-spot {
@@ -762,7 +858,9 @@
 }
 
 .casino-actions .btn {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 8px;
 }
 
 .casino-fine {
