@@ -30,19 +30,29 @@ export interface RoomShellOptions {
   wall: number;
   thick?: number;
   floorThick?: number;
-  /** Plank colours, or a plain floor colour. */
+  /** Plank colours, or a plain floor colour, or a material of its own (carpet, concrete). */
   planks?: readonly string[];
   floorColor?: string;
+  floorTop?: THREE.Material;
+  /** Slab colours: the visible edges, and the hidden back and underside. Default brown wood. */
+  slab?: [string, string];
   /** Left wall (along v, facing +u) and right wall (along u, facing +v): base and lower band. */
   wallLeft?: [string, string];
   wallRight?: [string, string];
-  /** Colour of the wall tops and skirting. */
+  /** Plain wall materials instead of the painted texture: [left, right]. */
+  wallMaterials?: [THREE.Material, THREE.Material];
+  /** Colour of the wall tops and ends. */
   trim?: string;
+  /** Skirting colour and height (height 0: none). */
+  skirt?: string;
+  skirtHeight?: number;
 }
 
 /**
  * The floor slab and the two back walls of a room seen from the open
- * corner. Returns the floor material (to tint) and nothing else to animate.
+ * corner. The slab runs under both walls and the walls stand on it, so no
+ * two faces share a plane: the wall ends are trim colour above the floor
+ * and the slab edge is one brown band below it, meeting on a clean line.
  */
 export function roomShell(b: Builder, o: RoomShellOptions) {
   const [N, M] = o.size;
@@ -50,32 +60,46 @@ export function roomShell(b: Builder, o: RoomShellOptions) {
   const T = o.thick ?? 1.2;
   const F = o.floorThick ?? 1.4;
   let top: THREE.Material;
-  if (o.floorColor) top = mat(o.floorColor, { rough: 0.6 });
+  if (o.floorTop) top = o.floorTop;
+  else if (o.floorColor) top = mat(o.floorColor, { rough: 0.6 });
   else {
     const planks = plankTexture(o.planks);
     planks.wrapS = planks.wrapT = THREE.RepeatWrapping;
     planks.repeat.set(N / 27, M / 27);
     top = new THREE.MeshStandardMaterial({ map: planks, roughness: 0.55 });
   }
-  const side = mat("#6b4a33");
-  const sideDark = mat("#553a29");
+  const [sideC, darkC] = o.slab ?? ["#6b4a33", "#553a29"];
+  const side = mat(sideC);
+  const sideDark = mat(darkC);
+  // Box faces in order: +u, -u, top, bottom, +v, -v.
   const floor = new THREE.Mesh(new THREE.BoxGeometry(N + T, F, M + T), [side, side, top, sideDark, side, sideDark]);
   floor.position.copy(W((N - T) / 2, (M - T) / 2, -F / 2));
   b.add(floor);
-  const [l0, l1] = o.wallLeft ?? ["#d9cfe0", "#cbc0d3"];
-  const [r0, r1] = o.wallRight ?? ["#e6dceb", "#d6cbdc"];
-  const wallL = new THREE.MeshStandardMaterial({ map: wallTexture(l0, l1, H), roughness: 0.9 });
-  const wallR = new THREE.MeshStandardMaterial({ map: wallTexture(r0, r1, H), roughness: 0.9 });
+  let wallL: THREE.Material;
+  let wallR: THREE.Material;
+  if (o.wallMaterials) [wallL, wallR] = o.wallMaterials;
+  else {
+    const [l0, l1] = o.wallLeft ?? ["#d9cfe0", "#cbc0d3"];
+    const [r0, r1] = o.wallRight ?? ["#e6dceb", "#d6cbdc"];
+    wallL = new THREE.MeshStandardMaterial({ map: wallTexture(l0, l1, H), roughness: 0.9 });
+    wallR = new THREE.MeshStandardMaterial({ map: wallTexture(r0, r1, H), roughness: 0.9 });
+  }
   const cap = mat(o.trim ?? "#f4eff6", { rough: 0.9 });
-  const lw = new THREE.Mesh(new THREE.BoxGeometry(T, H + F, M), [wallL, cap, cap, cap, cap, cap]);
-  lw.position.copy(W(-T / 2, M / 2, (H - F) / 2));
+  // The left wall stands on u in [-T, 0], v in [0, M]; the right wall on
+  // u in [-T, N], v in [-T, 0] (it owns the back corner). Both from z = 0 up.
+  const lw = new THREE.Mesh(new THREE.BoxGeometry(T, H, M), [wallL, cap, cap, cap, cap, cap]);
+  lw.position.copy(W(-T / 2, M / 2, H / 2));
   b.add(lw);
-  const rw = new THREE.Mesh(new THREE.BoxGeometry(N + T, H + F, T), [cap, cap, cap, cap, wallR, cap]);
-  rw.position.copy(W((N - T) / 2, -T / 2, (H - F) / 2));
+  const rw = new THREE.Mesh(new THREE.BoxGeometry(N + T, H, T), [cap, cap, cap, cap, wallR, cap]);
+  rw.position.copy(W((N - T) / 2, -T / 2, H / 2));
   b.add(rw);
-  const skirt = mat(o.trim ?? "#f7f2f8");
-  b.box(0, 0, 0, N, 0.3, 1.2, skirt, 0.05);
-  b.box(0, 0, 0, 0.3, M, 1.2, skirt, 0.05);
+  const sh = o.skirtHeight ?? 1.2;
+  if (sh > 0) {
+    // One run along each wall, the second starting where the first ends.
+    const skirt = mat(o.skirt ?? o.trim ?? "#f7f2f8");
+    b.box(0, 0, 0, N, 0.3, sh, skirt, 0.05);
+    b.box(0, 0.3, 0, 0.3, M - 0.3, sh, skirt, 0.05);
+  }
 }
 
 // ------------------------------------------------------------------ desk
@@ -284,7 +308,6 @@ export interface PersonPiece extends Piece {
 export function person(look: Look = HERO, pose: "sit" | "stand" = "sit"): PersonPiece {
   const b = new Builder();
   const top = mat(look.top, { rough: 0.85 });
-  const topDark = mat(new THREE.Color(look.top).multiplyScalar(0.85).getStyle(), { rough: 0.9 });
   const pants = mat(look.pants, { rough: 0.8 });
   const skin = mat(look.skin, { rough: 0.6 });
   const shoes = mat(look.shoes ?? "#f2efe9", { rough: 0.5 });
@@ -306,7 +329,6 @@ export function person(look: Look = HERO, pose: "sit" | "stand" = "sit"): Person
   torso.position.copy(W(0, sit ? -0.55 : 0, 8.5 + zo));
   torso.rotation.x = sit ? 0.18 : 0;
   b.add(torso);
-  b.limb([-0.9, sit ? -1.2 : -0.9, 11.2 + zo], [0.9, sit ? -1.2 : -0.9, 11.2 + zo], 0.6, topDark);
 
   const arms: { el: V3; fore: Limb; hand: THREE.Mesh; d: number }[] = [];
   for (const d of [-1, 1]) {
@@ -336,18 +358,21 @@ export function person(look: Look = HERO, pose: "sit" | "stand" = "sit"): Person
   const eye = mat("#1d2130", { rough: 0.3 });
   for (const d of [-1, 1]) hb.sphere(d * 0.55, 1.42, 0.05, 0.17, eye, 8);
   if (look.headphones) {
+    // The band runs ear to ear over the crown (the head's local x is left to
+    // right, y up, z forward), leaning a little back, clear of the hair.
     const dark = mat("#1d2130", { rough: 0.4 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.16, 8, 24, Math.PI), dark);
-    band.rotation.y = Math.PI / 2 - 0.05;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.84, 0.15, 8, 28, Math.PI), dark);
+    band.scale.set(1, 1.1, 1);
+    band.rotation.x = -0.18;
     hb.add(band);
     for (const d of [-1, 1]) {
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.45, 18), dark);
       cup.rotation.z = Math.PI / 2;
-      cup.position.set(d * 1.65, -0.1, 0);
+      cup.position.set(d * 1.72, -0.1, 0);
       hb.add(cup);
       const acc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 16), mat("#4a5068", { rough: 0.4 }));
       acc.rotation.z = Math.PI / 2;
-      acc.position.set(d * 1.9, -0.1, 0);
+      acc.position.set(d * 1.97, -0.1, 0);
       hb.add(acc);
     }
   }
