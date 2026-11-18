@@ -50,6 +50,10 @@
     0 0 80px -10px rgba(140, 100, 255, 0.45);
 }
 
+.end-logo {
+  margin-bottom: var(--s1);
+}
+
 .end-kicker {
   margin: 0;
   display: flex;

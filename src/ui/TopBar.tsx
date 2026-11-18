@@ -5,13 +5,14 @@ import { allStages } from "../stages/registry";
 import type { StageDefinition } from "../stages/types";
 import { formatIncome, formatMoney } from "./formatMoney";
 import { QualityControl } from "../scene3d";
-import { MuteButton } from "../sound";
+import { MusicButton, MuteButton } from "../sound";
+import { Logo, LogoMark, dismissSplash } from "./brand";
 import { Button, ProgressBar } from "./kit";
 
 /**
- * The HUD: the stage (and the runs finished, once there is one), money with
+ * The HUD: the game's logo (on wide screens), the stage (and the runs finished, once there is one), money with
  * income per second, and the stage goal with how close the player is to
- * affording it. Always on screen.
+ * affording it, then the music switch and the menu. Always on screen.
  */
 export function TopBar({
   view,
@@ -26,8 +27,18 @@ export function TopBar({
 }) {
   const stages = allStages();
   const { goal } = view;
+  // The game is on screen: the loading splash can go.
+  useEffect(() => dismissSplash(), []);
   return (
     <header className="topbar">
+      <div className="hud-brand" role="img" aria-label="AI Hustle">
+        <LogoMark size={34} />
+        <span className="hud-brand-word" aria-hidden="true">
+          <span className="logo-ai">AI</span>
+          <span className="logo-hustle">Hustle</span>
+        </span>
+      </div>
+
       <div className="hud-stage">
         <span className="hud-emblem">
           <Icon icon={stage.emblem} size={26} />
@@ -80,6 +91,7 @@ export function TopBar({
       </div>
 
       <MuteButton />
+      <MusicButton />
 
       <GameMenu onReset={onReset} onRunAgain={view.gameComplete ? onRunAgain : undefined} />
     </header>
@@ -130,6 +142,7 @@ function GameMenu({ onReset, onRunAgain }: { onReset: () => void; onRunAgain?: (
       </Button>
       {open && (
         <div className="frame frame-raised hud-menu-pop" role="dialog" aria-label="Menu">
+          <Logo size={22} className="hud-menu-logo" />
           {!confirming ? (
             <>
               <QualityControl />

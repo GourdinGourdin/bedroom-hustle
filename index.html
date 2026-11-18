@@ -4,9 +4,127 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#15171e" />
-    <title>AI Game</title>
+    <title>AI Hustle</title>
+    <meta
+      name="description"
+      content="An idle game: learn AI in your bedroom, automate the work, and hustle your way from one laptop to a company that spans the stars."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Share previews (messages, social posts). Image links must be absolute. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AI Hustle" />
+    <meta property="og:title" content="AI Hustle" />
+    <meta
+      property="og:description"
+      content="An idle game: learn AI in your bedroom, automate the work, and hustle your way from one laptop to a company that spans the stars."
+    />
+    <meta property="og:url" content="https://bedroom-hustle.vercel.app/" />
+    <meta property="og:image" content="https://bedroom-hustle.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The AI Hustle logo: a white sparkle rising on a gold comet tail, on a violet tile." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="AI Hustle" />
+    <meta
+      name="twitter:description"
+      content="An idle game: learn AI in your bedroom, automate the work, and hustle your way from one laptop to a company that spans the stars."
+    />
+    <meta name="twitter:image" content="https://bedroom-hustle.vercel.app/og-image.png" />
+
+    <style>
+      /* The splash: the logo while the game loads. The game fades it out once it is on screen (src/ui/brand/splash.ts). */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        background: radial-gradient(900px 600px at 50% 40%, #1f1a45 0%, #0e0f14 70%);
+        color: #f4f5f9;
+        font-family: "Nunito Variable", Nunito, ui-rounded, "Segoe UI", system-ui, sans-serif;
+        transition: opacity 450ms ease, visibility 0s linear 450ms;
+      }
+      #splash.splash-out {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #splash .splash-mark {
+        width: 112px;
+        height: 112px;
+        filter: drop-shadow(0 10px 40px rgba(120, 100, 255, 0.45));
+        animation: splash-rise 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      #splash .splash-word {
+        margin: 0;
+        font-size: 44px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1;
+        animation: splash-rise 900ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+      #splash .splash-ai {
+        color: #ffc94d;
+      }
+      #splash .splash-dots {
+        display: flex;
+        gap: 8px;
+      }
+      #splash .splash-dots span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #707790;
+        animation: splash-dot 1.2s ease-in-out infinite;
+      }
+      #splash .splash-dots span:nth-child(2) {
+        animation-delay: 0.15s;
+      }
+      #splash .splash-dots span:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      @keyframes splash-rise {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+      }
+      @keyframes splash-dot {
+        50% {
+          background: #ffc94d;
+          transform: translateY(-3px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash,
+        #splash * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" role="img" aria-label="AI Hustle is loading">
+      <svg class="splash-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="splash-tile" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#8467ff" />
+            <stop offset="1" stop-color="#3159d6" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="15" fill="url(#splash-tile)" />
+        <path d="M7 57C22 55 32 46 36 33L47 40C41 53 26 57.5 7 57Z" fill="#ffc94d" />
+        <path d="M42 5.5Q44.5 19.5 58.5 22Q44.5 24.5 42 38.5Q39.5 24.5 25.5 22Q39.5 19.5 42 5.5Z" fill="#ffffff" />
+      </svg>
+      <p class="splash-word" aria-hidden="true"><span class="splash-ai">AI</span> Hustle</p>
+      <div class="splash-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

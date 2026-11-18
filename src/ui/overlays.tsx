@@ -4,6 +4,7 @@ import type { GameView } from "../rules/rules";
 import { stageDefinition } from "../stages/registry";
 import { formatIncome, formatMoney, formatSignedMoney } from "./formatMoney";
 import { formatPlayTime } from "./formatPlayTime";
+import { Logo } from "./brand";
 import { Button } from "./kit";
 import { STAGE_ARRIVAL_EVENT } from "./stageArrival";
 import type { StageArrivalDetail } from "./stageArrival";
@@ -142,6 +143,7 @@ export function EndScreen({ view, onDismiss, onRunAgain }: { view: GameView; onD
     <div className="modal-backdrop end-backdrop">
       <div className="end-sky" aria-hidden="true" />
       <div className="modal end-card" role="dialog" aria-modal="true" aria-labelledby="end-title" aria-describedby="end-text">
+        <Logo size={24} className="end-logo" />
         <p className="end-kicker">
           <span className="end-badge">Run {run} complete</span>
           {view.runsCompleted > 0 && <span className="end-runs">{view.runsCompleted} before this one</span>}
