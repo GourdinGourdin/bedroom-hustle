@@ -1,0 +1,345 @@
+{
+  "_about": "The ad's timeline, shot by shot. Each shot takes `dur` seconds of a recorded clip from `in`. `crop` is the 16:9 framing [x, y, w, h] in the 1920x1080 recording (omit for the full frame); `vcrop` is the gameplay box of the 9:16 cut (omit for the stage view). `vo` starts that voice line `voAt` seconds into the shot. Headlines, tags and the logo are timed from the shot's start. build.mjs turns this into both videos.",
+  "crops": {
+    "view169": [
+      133,
+      212,
+      1222,
+      687
+    ],
+    "zero169": [
+      100,
+      0,
+      1100,
+      619
+    ],
+    "casino169": [
+      60,
+      105,
+      1380,
+      776
+    ],
+    "view": [
+      133,
+      100,
+      1222,
+      968
+    ],
+    "claudeV": [
+      180,
+      105,
+      640,
+      560
+    ],
+    "casinoV": [
+      255,
+      110,
+      480,
+      600
+    ],
+    "endV": [
+      600,
+      120,
+      720,
+      860
+    ],
+    "hud": [
+      290,
+      8,
+      520,
+      84
+    ],
+    "card169": [
+      520,
+      297,
+      880,
+      495
+    ],
+    "end169": [
+      360,
+      212,
+      1200,
+      675
+    ]
+  },
+  "music": {
+    "file": "work/audio/music.wav",
+    "from": 26.667,
+    "gainDb": -8,
+    "fadeOut": 2.5
+  },
+  "shots": [
+    {
+      "id": "hook-space",
+      "clip": "universe-full",
+      "in": 4.6,
+      "dur": 2.2,
+      "vo": "hook1",
+      "voAt": 0.2,
+      "headline": {
+        "text": "$310 OCTILLION",
+        "at": 0,
+        "dur": 2.2
+      }
+    },
+    {
+      "id": "hook-zero",
+      "clip": "screen-start",
+      "in": 0.0,
+      "dur": 2.9,
+      "crop": "zero169",
+      "vcrop": "claudeV",
+      "vo": "hook2",
+      "voAt": 0.05,
+      "headline": {
+        "text": "$0",
+        "tone": "white",
+        "at": 0,
+        "dur": 1.6
+      }
+    },
+    {
+      "id": "brand",
+      "clip": "room-near",
+      "in": 0.4,
+      "dur": 5.0,
+      "crop": "view169",
+      "vo": "brand",
+      "voAt": 0.15,
+      "logo": {
+        "at": 0.1,
+        "dur": 2.0
+      }
+    },
+    {
+      "id": "screen-taps",
+      "clip": "screen-start",
+      "in": 3.4,
+      "dur": 3.9,
+      "vcrop": "claudeV",
+      "vo": "screen1",
+      "voAt": 0.1,
+      "tag": {
+        "number": "1",
+        "text": "The Screen",
+        "at": 0,
+        "dur": 1.8
+      }
+    },
+    {
+      "id": "screen-prompts",
+      "clip": "screen-light",
+      "in": 1.3,
+      "dur": 2.8,
+      "vo": "screen2",
+      "voAt": 0.1
+    },
+    {
+      "id": "casino-spin",
+      "clip": "screen-light",
+      "in": 5.6,
+      "dur": 2.6,
+      "crop": "casino169",
+      "vcrop": "casinoV",
+      "vo": "screen3",
+      "voAt": 0.1
+    },
+    {
+      "id": "casino-win",
+      "clip": "screen-light",
+      "in": 9.8,
+      "dur": 2.6,
+      "crop": "casino169",
+      "vcrop": "casinoV"
+    },
+    {
+      "id": "desk",
+      "clip": "screen-goal",
+      "in": 2.0,
+      "dur": 1.9,
+      "vo": "screen4",
+      "voAt": 0.0
+    },
+    {
+      "id": "room-arrive",
+      "clip": "screen-goal",
+      "in": 6.3,
+      "dur": 2.8,
+      "crop": "view169",
+      "tag": {
+        "number": "2",
+        "text": "The Room",
+        "at": 0.6,
+        "dur": 2.2
+      }
+    },
+    {
+      "id": "room",
+      "clip": "room-near",
+      "in": 1.9,
+      "dur": 4.4,
+      "vo": "room",
+      "voAt": 0.1
+    },
+    {
+      "id": "ratrace",
+      "clip": "ratrace-near",
+      "in": 1.2,
+      "dur": 4.2,
+      "vo": "ratrace",
+      "voAt": 0.1,
+      "tag": {
+        "number": "3",
+        "text": "The Rat Race",
+        "at": 0,
+        "dur": 1.8
+      }
+    },
+    {
+      "id": "office",
+      "clip": "office-near",
+      "in": 2.2,
+      "dur": 3.9,
+      "vo": "office",
+      "voAt": 0.1,
+      "tag": {
+        "number": "4",
+        "text": "The Office",
+        "at": 0,
+        "dur": 1.8
+      }
+    },
+    {
+      "id": "world",
+      "clip": "world-near",
+      "in": 0.6,
+      "dur": 4.4,
+      "vo": "world",
+      "voAt": 0.1,
+      "tag": {
+        "number": "5",
+        "text": "The World",
+        "at": 0,
+        "dur": 1.8
+      }
+    },
+    {
+      "id": "world-goal",
+      "clip": "world-near",
+      "in": 9.0,
+      "dur": 2.3,
+      "vo": "universe1",
+      "voAt": 0.2,
+      "vcrop": "endV",
+      "hud": false,
+      "crop": "card169"
+    },
+    {
+      "id": "universe-arrive",
+      "clip": "world-near",
+      "in": 12.4,
+      "dur": 1.8,
+      "crop": "view169",
+      "tag": {
+        "number": "6",
+        "text": "The Universe",
+        "at": 0,
+        "dur": 1.8
+      }
+    },
+    {
+      "id": "anomaly",
+      "clip": "universe-near",
+      "in": 2.6,
+      "dur": 2.4
+    },
+    {
+      "id": "final-buy",
+      "clip": "universe-near",
+      "in": 6.5,
+      "dur": 1.5,
+      "vo": "universe2",
+      "voAt": 0.3
+    },
+    {
+      "id": "final-end",
+      "clip": "universe-near",
+      "in": 8.3,
+      "dur": 4.1,
+      "crop": "end169",
+      "vcrop": "endV",
+      "hud": false
+    },
+    {
+      "id": "go-up-1",
+      "look": "hud",
+      "clip": "screen-start",
+      "in": 0.5,
+      "dur": 0.4,
+      "headline": {
+        "text": "NUMBER GO UP",
+        "tone": "white",
+        "size": "small",
+        "at": 0,
+        "dur": 2.8,
+        "span": true
+      }
+    },
+    {
+      "id": "go-up-2",
+      "look": "hud",
+      "clip": "screen-light",
+      "in": 12.5,
+      "dur": 0.4
+    },
+    {
+      "id": "go-up-3",
+      "look": "hud",
+      "clip": "room-near",
+      "in": 1.0,
+      "dur": 0.4
+    },
+    {
+      "id": "go-up-4",
+      "look": "hud",
+      "clip": "ratrace-near",
+      "in": 1.0,
+      "dur": 0.4
+    },
+    {
+      "id": "go-up-5",
+      "look": "hud",
+      "clip": "office-near",
+      "in": 1.0,
+      "dur": 0.4
+    },
+    {
+      "id": "go-up-6",
+      "look": "hud",
+      "clip": "world-near",
+      "in": 1.0,
+      "dur": 0.4
+    },
+    {
+      "id": "go-up-7",
+      "look": "hud",
+      "clip": "universe-full",
+      "in": 1.0,
+      "dur": 0.4
+    },
+    {
+      "id": "card",
+      "look": "card",
+      "clip": "universe-full",
+      "in": 8.0,
+      "dur": 6.2,
+      "vo": "cta",
+      "voAt": 0.4
+    }
+  ],
+  "card": {
+    "line": "Learn AI. Automate everything. Own space.",
+    "url": "bedroom-hustle.vercel.app",
+    "small": "Free \u00b7 plays in your browser \u00b7 no sign-up"
+  }
+}
