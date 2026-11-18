@@ -290,6 +290,45 @@ button {
   color: var(--text);
 }
 
+/* The logo at the left of the top bar: mark and name on wide screens, the mark alone on mid widths, hidden on small ones (the menu shows it there). */
+.hud-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--s2) 0 var(--s1);
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hud-brand-word {
+  display: flex;
+  gap: 0.28em;
+}
+
+@media (max-width: 1240px) {
+  .hud-brand-word {
+    display: none;
+  }
+
+  .hud-brand {
+    padding: 0 var(--s1) 0 0;
+  }
+}
+
+.hud-menu-logo {
+  align-self: flex-start;
+  margin-bottom: var(--s1);
+}
+
+/* The music switch: dimmed when off. */
+.hud-music > .btn:not([data-on]) {
+  color: var(--text-faint);
+}
+
 .hud-menu {
   position: relative;
   display: flex;
@@ -346,6 +385,7 @@ button {
     border-radius: var(--r-md);
   }
 
+  .hud-brand,
   .hud-emblem,
   .hud-pips,
   .hud-goal-name,
