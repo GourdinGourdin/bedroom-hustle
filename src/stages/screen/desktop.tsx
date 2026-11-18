@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { GameView, GigView } from "../../rules/rules";
 import { ProgressBar, formatIncome, formatMoney, formatPayout } from "../../ui/kit";
 import { AppTile, GIG_GLYPHS, Glyph } from "./glyphs";
@@ -25,23 +25,30 @@ export interface DesktopIconProps {
   onSelect: () => void;
   onOpen?: () => void;
   className?: string;
+  /** Custom art in place of the glyph tile (the casino's logo). */
+  art?: ReactNode;
+  /** For dragging the icon around the desktop. */
+  itemRef?: (el: HTMLElement | null) => void;
+  onPress?: (event: ReactPointerEvent) => void;
 }
 
-/** A desktop icon: click selects it; for apps, click also opens them. */
-export function DesktopIcon({ glyph, tone, label, selected, badge, open, onSelect, onOpen, className }: DesktopIconProps) {
+/** A desktop icon: click selects it; for apps, click also opens them. It can be dragged; a drag is not a click. */
+export function DesktopIcon({ glyph, tone, label, selected, badge, open, onSelect, onOpen, className, art, itemRef, onPress }: DesktopIconProps) {
   return (
     <button
       type="button"
+      ref={itemRef}
       className={["screen-icon", className].filter(Boolean).join(" ")}
       data-selected={selected || undefined}
       data-open={open || undefined}
+      onPointerDown={onPress}
       onClick={() => {
         onSelect();
         onOpen?.();
       }}
     >
       <span className="screen-icon-art">
-        <AppTile glyph={glyph} tone={tone} />
+        {art ?? <AppTile glyph={glyph} tone={tone} />}
         {badge && <span className="screen-icon-badge">{badge}</span>}
       </span>
       <span className="screen-icon-label">{label}</span>

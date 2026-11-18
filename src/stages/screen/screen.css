@@ -141,7 +141,24 @@
   background: none;
   font: inherit;
   cursor: pointer;
-  touch-action: manipulation;
+  /* The desktop never scrolls, so a finger on an icon drags it. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+/* A dragged icon floats above the windows and lifts off the desktop. */
+.screen-icons:has(> [data-dragging]) {
+  z-index: 6;
+}
+
+.screen-icon[data-dragging] {
+  cursor: grabbing;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.screen-icon[data-dragging] .screen-icon-art {
+  transform: scale(1.08);
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.45));
 }
 
 .screen-icon:hover {
@@ -243,7 +260,10 @@
 .screen-claude > .window {
   flex: 1;
   min-height: 0;
-  background: rgb(26 28 37 / 0.94);
+  background: rgb(26 28 37 / 0.96);
+  /* Windows can be dragged over the widgets: what shows through is only a blur. */
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-color: var(--glass-edge);
   box-shadow: var(--shadow-lg), var(--edge);
   transition: transform var(--step-fast) var(--ease);
@@ -256,6 +276,28 @@
 .screen-claude .window-bar {
   gap: var(--s2);
   min-height: 40px;
+}
+
+/* Windows move by their title bar, like on a real desktop. */
+.screen-claude .window-bar,
+.screen-casino .window-bar {
+  cursor: grab;
+  touch-action: none;
+}
+
+.screen-claude[data-dragging],
+.screen-casino[data-dragging] {
+  z-index: 5;
+}
+
+.screen-claude[data-dragging] .window-bar,
+.screen-casino[data-dragging] .window-bar {
+  cursor: grabbing;
+}
+
+.screen-claude[data-dragging] > .window,
+.screen-casino[data-dragging] > .window {
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.7), var(--edge);
 }
 
 .screen-claude .window-title {
@@ -846,6 +888,41 @@
   50% {
     transform: scale(1.04);
   }
+}
+
+/* --- Right-click menu on the empty desktop ------------------------------------ */
+
+.screen-menu {
+  position: absolute;
+  z-index: 8;
+  width: 180px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--glass-edge);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.screen-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.screen-menu-item:hover,
+.screen-menu-item:focus-visible {
+  background: var(--accent);
+  outline: none;
 }
 
 /* --- Widgets ------------------------------------------------------------------ */
