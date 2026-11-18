@@ -1,8 +1,9 @@
 /**
  * Flat artwork for the office: the founder's screen (Canvas 2D, redrawn as
  * the contract goes on), the employees' screens, and the walls, window view,
- * logo and signs (drawn once). SVG functions return markup in a local box of
- * w x h room units.
+ * logo and signs (drawn once). Anything with words is drawn with Canvas 2D in
+ * the game's font; SVG functions (no words, or one short word) return markup
+ * in a local box of w x h room units.
  */
 import { TEXTURE_FONT } from "../../scene3d";
 
@@ -22,6 +23,16 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   let s = text;
   while (s.length > 1 && ctx.measureText(s + "…").width > max) s = s.slice(0, -1);
   return s.trimEnd() + "…";
+}
+
+/** Sets a font of `weight` at `size` px, shrunk until `text` fits in `max` px. Returns the size used. */
+function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, max: number): number {
+  ctx.font = `${weight} ${size}px ${TEXTURE_FONT}`;
+  while (ctx.measureText(text).width > max && size > 4) {
+    size *= 0.96;
+    ctx.font = `${weight} ${size}px ${TEXTURE_FONT}`;
+  }
+  return size;
 }
 
 /** A tiny repeatable random number from a seed, so textures look the same every time. */
@@ -118,58 +129,275 @@ export function skylineArt(w: number, h: number): string {
 
 // ------------------------------------------------------------------ signs
 
-/** The logo on the wall above the founder's desk (once there is a brand). */
-export function logoArt(w: number, h: number): string {
-  return `<rect width="${w}" height="${h}" rx="${h * 0.12}" fill="#1f2433"/>
-    <g transform="translate(${h * 0.5},${h * 0.5})">
-      <circle r="${h * 0.3}" fill="#3ecf8e"/>
-      <path d="M${-h * 0.12},${h * 0.13} L${-h * 0.12},${-h * 0.14} M${h * 0.12},${h * 0.13} L${h * 0.12},${-h * 0.14} M${-h * 0.12},0 L${h * 0.12},0" stroke="#1f2433" stroke-width="${h * 0.07}" stroke-linecap="round"/>
-    </g>
-    <text x="${h * 0.95}" y="${h * 0.56}" ${FONT} font-weight="900" font-size="${h * 0.36}" fill="#ffffff">${COMPANY}</text>
-    <text x="${h * 0.97}" y="${h * 0.8}" ${FONT} font-weight="700" font-size="${h * 0.12}" fill="#8f9bb8">disrupting the disruptors</text>`;
+/** The startup's brand colours: deep ink and an electric mint. */
+export const BRAND = { ink: "#0e1424", panel: "#141b2e", mint: "#2fe0a0", mintDeep: "#10a87a", white: "#f4f7ff" } as const;
+
+/**
+ * The hustl.ai mark: a mint chat bubble with a command prompt in it ("›_"),
+ * an AI that talks and gets things done. Nothing like the game's own logo (a
+ * white star on a violet tile). Drawn in a `s`-unit square with its top-left
+ * corner at (x, y).
+ */
+export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string = BRAND.ink) {
+  ctx.save();
+  ctx.translate(x, y);
+  const grad = ctx.createLinearGradient(0, 0, s, s);
+  grad.addColorStop(0, BRAND.mint);
+  grad.addColorStop(1, BRAND.mintDeep);
+  ctx.fillStyle = grad;
+  // The bubble and its tail, bottom left.
+  ctx.beginPath();
+  ctx.arc(s * 0.53, s * 0.46, s * 0.44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(s * 0.16, s * 0.66);
+  ctx.quadraticCurveTo(s * 0.14, s * 0.9, s * 0.02, s * 0.99);
+  ctx.quadraticCurveTo(s * 0.3, s * 0.98, s * 0.46, s * 0.86);
+  ctx.closePath();
+  ctx.fill();
+  // The prompt.
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = s * 0.115;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(s * 0.33, s * 0.3);
+  ctx.lineTo(s * 0.5, s * 0.46);
+  ctx.lineTo(s * 0.33, s * 0.62);
+  ctx.moveTo(s * 0.58, s * 0.62);
+  ctx.lineTo(s * 0.76, s * 0.62);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The wordmark: "hustl" in white and ".ai" in mint, from (x, baseline y), `size` px high. Returns its width. */
+export function drawWordmark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, ink: string = BRAND.white, accent: string = BRAND.mint): number {
+  ctx.save();
+  ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const track = -size * 0.02;
+  let cx = x;
+  const put = (text: string, color: string) => {
+    ctx.fillStyle = color;
+    for (const ch of text) {
+      ctx.fillText(ch, cx, y);
+      cx += ctx.measureText(ch).width + track;
+    }
+  };
+  put("hustl", ink);
+  put(".ai", accent);
+  ctx.restore();
+  return cx - track - x;
+}
+
+/** How wide the wordmark is at `size` px. */
+function wordmarkWidth(ctx: CanvasRenderingContext2D, size: number): number {
+  ctx.save();
+  ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  let width = 0;
+  for (const ch of COMPANY) width += ctx.measureText(ch).width - size * 0.02;
+  ctx.restore();
+  return width + size * 0.02;
+}
+
+/** The company sign over the founder's desk: the mark and the wordmark, lit, on a dark panel. */
+export function drawLogoSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#1a2238");
+  g.addColorStop(1, BRAND.ink);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // A hairline inner border.
+  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.lineWidth = h * 0.012;
+  ctx.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9);
+  const pad = h * 0.16;
+  const mark = h * 0.6;
+  const gapX = h * 0.17;
+  // The wordmark fills what is left, as big as it can be.
+  let size = h * 0.56;
+  while (wordmarkWidth(ctx, size) > w - pad * 2 - mark - gapX && size > 4) size *= 0.97;
+  const total = mark + gapX + wordmarkWidth(ctx, size);
+  const x0 = (w - total) / 2;
+  drawMark(ctx, x0, (h - mark) / 2, mark);
+  drawWordmark(ctx, x0 + mark + gapX, h / 2 + size * 0.36, size, "#e9eef8");
 }
 
 /** Before the logo: a sheet of printer paper taped to the wall. */
-export function paperSignArt(w: number, h: number): string {
-  return `<rect width="${w}" height="${h}" fill="#f6f4ee"/>
-    <rect x="${w * 0.38}" y="${-h * 0.04}" width="${w * 0.24}" height="${h * 0.14}" fill="#e8dfc0" opacity="0.85" transform="rotate(-4 ${w / 2} 0)"/>
-    <text x="${w / 2}" y="${h * 0.5}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.24}" fill="#2a2f40">${COMPANY}</text>
-    <text x="${w / 2}" y="${h * 0.76}" text-anchor="middle" ${FONT} font-weight="700" font-size="${h * 0.1}" fill="#7a8090">(working name)</text>`;
+export function drawPaperSign(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = "#f7f5ef";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(232,222,186,0.9)";
+  ctx.save();
+  ctx.translate(w / 2, h * 0.02);
+  ctx.rotate(-0.05);
+  ctx.fillRect(-w * 0.13, -h * 0.05, w * 0.26, h * 0.13);
+  ctx.restore();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#1e2333";
+  let size = h * 0.3;
+  ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  while (ctx.measureText(COMPANY).width > w * 0.86) {
+    size *= 0.96;
+    ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  }
+  ctx.fillText(COMPANY, w / 2, h * 0.56);
+  ctx.fillStyle = "#6b7182";
+  ctx.font = `700 ${h * 0.13}px ${TEXTURE_FONT}`;
+  ctx.fillText("(working name)", w / 2, h * 0.8);
 }
 
-/** The framed certificate of incorporation. */
-export function certificateArt(w: number, h: number): string {
-  const lines = [0.58, 0.64, 0.7, 0.76]
-    .map((y, i) => `<rect x="${w * 0.2}" y="${h * y}" width="${w * (i === 3 ? 0.35 : 0.6)}" height="${h * 0.02}" fill="#b8ab88"/>`)
-    .join("");
-  return `<rect width="${w}" height="${h}" fill="#2a2f40"/>
-    <rect x="${w * 0.08}" y="${h * 0.06}" width="${w * 0.84}" height="${h * 0.88}" fill="#fbf6e6"/>
-    <text x="${w / 2}" y="${h * 0.24}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.09}" fill="#3a3f52">CERTIFICATE</text>
-    <text x="${w / 2}" y="${h * 0.34}" text-anchor="middle" ${FONT} font-weight="700" font-size="${h * 0.055}" fill="#6b7080">of incorporation</text>
-    <text x="${w / 2}" y="${h * 0.47}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.075}" fill="#3a3f52">HUSTL INC.</text>
-    ${lines}
-    <circle cx="${w * 0.72}" cy="${h * 0.84}" r="${h * 0.06}" fill="#d0503a"/>`;
+/** The certificate of incorporation, landscape, on cream paper with a gold seal. */
+export function drawCertificate(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = "#fbf6e4";
+  ctx.fillRect(0, 0, w, h);
+  // A double border.
+  ctx.strokeStyle = "#b89a55";
+  ctx.lineWidth = h * 0.018;
+  ctx.strokeRect(h * 0.05, h * 0.05, w - h * 0.1, h - h * 0.1);
+  ctx.lineWidth = h * 0.006;
+  ctx.strokeRect(h * 0.085, h * 0.085, w - h * 0.17, h - h * 0.17);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#2b2f3d";
+  fitFont(ctx, "CERTIFICATE", 900, h * 0.17, w * 0.8);
+  ctx.fillText("CERTIFICATE", w / 2, h * 0.3);
+  ctx.fillStyle = "#7a6a45";
+  fitFont(ctx, "OF INCORPORATION", 800, h * 0.08, w * 0.7);
+  ctx.fillText("OF INCORPORATION", w / 2, h * 0.42);
+  // The company, in its own wordmark.
+  const size = h * 0.15;
+  ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  const inc = ctx.measureText(" Inc.").width;
+  const x = (w - wordmarkWidth(ctx, size) - inc) / 2;
+  const end = drawWordmark(ctx, x, h * 0.64, size, "#1e2333", BRAND.mintDeep);
+  ctx.fillStyle = "#1e2333";
+  ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillText(" Inc.", x + end, h * 0.64);
+  // A signature line and the gold seal.
+  ctx.fillStyle = "#b8ab88";
+  ctx.fillRect(w * 0.14, h * 0.8, w * 0.38, h * 0.012);
+  ctx.fillStyle = "#7a6a45";
+  ctx.textAlign = "center";
+  ctx.font = `700 ${h * 0.06}px ${TEXTURE_FONT}`;
+  ctx.fillText("Mum, first shareholder", w * 0.33, h * 0.88);
+  const sx = w * 0.76;
+  const sy = h * 0.79;
+  const sr = h * 0.11;
+  ctx.fillStyle = "#c79a2e";
+  ctx.beginPath();
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2;
+    const rr = k % 2 ? sr : sr * 1.15;
+    ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+  }
+  ctx.fill();
+  ctx.fillStyle = "#e7c35a";
+  ctx.beginPath();
+  ctx.arc(sx, sy, sr * 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c0392b";
+  ctx.beginPath();
+  ctx.moveTo(sx - sr * 0.5, sy + sr * 0.6);
+  ctx.lineTo(sx - sr * 0.8, sy + sr * 1.7);
+  ctx.lineTo(sx - sr * 0.2, sy + sr * 1.3);
+  ctx.moveTo(sx + sr * 0.5, sy + sr * 0.6);
+  ctx.lineTo(sx + sr * 0.8, sy + sr * 1.7);
+  ctx.lineTo(sx + sr * 0.2, sy + sr * 1.3);
+  ctx.fill();
 }
 
-/** The neon sign: DISRUPT in pink, on a transparent background. */
-export function neonArt(w: number, h: number): string {
-  return `<defs><filter id="g" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="${h * 0.07}"/></filter></defs>
-    <rect x="${w * 0.03}" y="${h * 0.12}" width="${w * 0.94}" height="${h * 0.76}" rx="${h * 0.1}" fill="#14161f" opacity="0.55"/>
-    <text x="${w / 2}" y="${h * 0.68}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.5}" letter-spacing="${h * 0.04}" fill="#ff4fc3" filter="url(#g)">DISRUPT</text>
-    <text x="${w / 2}" y="${h * 0.68}" text-anchor="middle" ${FONT} font-weight="900" font-size="${h * 0.5}" letter-spacing="${h * 0.04}" fill="none" stroke="#ffd2f2" stroke-width="${h * 0.035}">DISRUPT</text>`;
+/** The neon sign: DISRUPT in pink tubes on a smoked acrylic panel (transparent around it). */
+export function drawNeon(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(16,12,24,0.78)";
+  ctx.beginPath();
+  ctx.roundRect(h * 0.04, h * 0.04, w - h * 0.08, h - h * 0.08, h * 0.12);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,180,230,0.25)";
+  ctx.lineWidth = h * 0.012;
+  ctx.stroke();
+  const text = "DISRUPT";
+  let size = h * 0.56;
+  const font = () => `900 ${size}px ${TEXTURE_FONT}`;
+  ctx.font = font();
+  ctx.letterSpacing = `${size * 0.06}px`;
+  while (ctx.measureText(text).width > w * 0.84 && size > 4) {
+    size *= 0.97;
+    ctx.font = font();
+    ctx.letterSpacing = `${size * 0.06}px`;
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const x = w / 2 + size * 0.03;
+  const y = h * 0.53;
+  ctx.lineJoin = "round";
+  // Glow, then the tube, then its hot core.
+  ctx.shadowColor = "#ff3fb8";
+  ctx.shadowBlur = h * 0.14;
+  ctx.strokeStyle = "#ff4fc3";
+  ctx.lineWidth = size * 0.13;
+  ctx.strokeText(text, x, y);
+  ctx.shadowBlur = h * 0.05;
+  ctx.strokeText(text, x, y);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#ffd6f3";
+  ctx.lineWidth = size * 0.05;
+  ctx.strokeText(text, x, y);
+  ctx.letterSpacing = "0px";
 }
 
 /** The whiteboard: a hockey-stick chart and big plans. */
-export function whiteboardArt(w: number, h: number): string {
-  return `<rect width="${w}" height="${h}" fill="#fbfcfe"/>
-    <path d="M${w * 0.08},${h * 0.85} L${w * 0.08},${h * 0.2} M${w * 0.08},${h * 0.85} L${w * 0.55},${h * 0.85}" stroke="#2a2f40" stroke-width="${h * 0.02}" fill="none"/>
-    <path d="M${w * 0.1},${h * 0.8} C${w * 0.3},${h * 0.8} ${w * 0.4},${h * 0.75} ${w * 0.52},${h * 0.18}" stroke="#3ecf8e" stroke-width="${h * 0.035}" fill="none" stroke-linecap="round"/>
-    <text x="${w * 0.3}" y="${h * 0.16}" text-anchor="middle" ${FONT} font-weight="800" font-size="${h * 0.085}" fill="#e2405a">TO THE MOON</text>
-    <text x="${w * 0.6}" y="${h * 0.3}" ${FONT} font-weight="800" font-size="${h * 0.075}" fill="#2457b8">TAM = everyone</text>
-    <text x="${w * 0.6}" y="${h * 0.46}" ${FONT} font-weight="800" font-size="${h * 0.075}" fill="#2a2f40">1. AI</text>
-    <text x="${w * 0.6}" y="${h * 0.6}" ${FONT} font-weight="800" font-size="${h * 0.075}" fill="#2a2f40">2. ???</text>
-    <text x="${w * 0.6}" y="${h * 0.74}" ${FONT} font-weight="800" font-size="${h * 0.075}" fill="#2a2f40">3. IPO</text>
-    <circle cx="${w * 0.81}" cy="${h * 0.71}" r="${h * 0.09}" fill="none" stroke="#e2405a" stroke-width="${h * 0.02}"/>`;
+export function drawWhiteboard(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = "#fbfcfe";
+  ctx.fillRect(0, 0, w, h);
+  // Faint ghosts of old meetings.
+  ctx.strokeStyle = "rgba(120,130,160,0.08)";
+  ctx.lineWidth = h * 0.02;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.6, h * 0.86);
+  ctx.bezierCurveTo(w * 0.7, h * 0.8, w * 0.8, h * 0.93, w * 0.93, h * 0.84);
+  ctx.stroke();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#2a2f40";
+  ctx.lineWidth = h * 0.02;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, h * 0.24);
+  ctx.lineTo(w * 0.08, h * 0.86);
+  ctx.lineTo(w * 0.52, h * 0.86);
+  ctx.stroke();
+  ctx.strokeStyle = "#20b47c";
+  ctx.lineWidth = h * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.1, h * 0.8);
+  ctx.bezierCurveTo(w * 0.3, h * 0.8, w * 0.4, h * 0.75, w * 0.5, h * 0.24);
+  ctx.stroke();
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#e2405a";
+  ctx.font = `900 ${h * 0.11}px ${TEXTURE_FONT}`;
+  ctx.fillText("TO THE MOON", w * 0.3, h * 0.17);
+  ctx.textAlign = "left";
+  // One size for the list, as big as its longest line allows.
+  const size = fitFont(ctx, "TAM = everyone", 900, h * 0.1, w * 0.4);
+  const line = (text: string, y: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.font = `900 ${size}px ${TEXTURE_FONT}`;
+    ctx.fillText(text, w * 0.57, y);
+  };
+  line("TAM = everyone", h * 0.3, "#2457b8");
+  line("1. AI", h * 0.47, "#2a2f40");
+  line("2. ???", h * 0.63, "#2a2f40");
+  line("3. IPO", h * 0.79, "#2a2f40");
+  // The IPO, circled twice for emphasis.
+  const lead = ctx.measureText("3. ").width;
+  const ipo = ctx.measureText("IPO").width;
+  ctx.strokeStyle = "#e2405a";
+  ctx.lineWidth = h * 0.02;
+  ctx.beginPath();
+  ctx.ellipse(w * 0.57 + lead + ipo / 2, h * 0.79 - size * 0.36, ipo * 0.72, size * 0.72, -0.08, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 /** A label on a moving box from the bedroom. */
@@ -185,13 +413,21 @@ export function bookedArt(w: number, h: number): string {
 }
 
 /** The meeting room's TV: the eternal quarterly slide. */
-export function slideArt(w: number, h: number): string {
-  return `<rect width="${w}" height="${h}" fill="#f4f6fb"/>
-    <rect width="${w}" height="${h * 0.2}" fill="#4f9dff"/>
-    <text x="${w * 0.06}" y="${h * 0.145}" ${FONT} font-weight="900" font-size="${h * 0.11}" fill="#ffffff">Q3 SYNERGY ALIGNMENT</text>
-    ${[0.3, 0.5, 0.7, 0.42, 0.85]
-      .map((v, i) => `<rect x="${w * (0.12 + i * 0.16)}" y="${h * (0.9 - v * 0.6)}" width="${w * 0.1}" height="${h * v * 0.6}" fill="${i === 4 ? "#3ecf8e" : "#9aa3b5"}"/>`)
-      .join("")}`;
+export function drawSlide(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  ctx.fillStyle = "#f4f6fb";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#1f2840";
+  ctx.fillRect(0, 0, w, h * 0.22);
+  drawMark(ctx, w * 0.035, h * 0.04, h * 0.14);
+  ctx.fillStyle = "#ffffff";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  fitFont(ctx, "Q3 SYNERGY ALIGNMENT", 900, h * 0.11, w * 0.88 - h * 0.16);
+  ctx.fillText("Q3 SYNERGY ALIGNMENT", w * 0.06 + h * 0.16, h * 0.115);
+  [0.3, 0.5, 0.7, 0.42, 0.85].forEach((v, i) => {
+    ctx.fillStyle = i === 4 ? BRAND.mintDeep : "#9aa3b5";
+    roundRect(ctx, w * (0.12 + i * 0.16), h * (0.92 - v * 0.62), w * 0.1, h * v * 0.62, w * 0.01);
+  });
 }
 
 // ------------------------------------------------------------------ screens
@@ -217,10 +453,7 @@ export function drawFounderScreen(ctx: CanvasRenderingContext2D, w: number, h: n
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = "#1b2440";
   ctx.fillRect(0, 0, w, bar);
-  ctx.fillStyle = "#3ecf8e";
-  ctx.beginPath();
-  ctx.arc(pad + bar * 0.25, bar / 2, bar * 0.25, 0, Math.PI * 2);
-  ctx.fill();
+  drawMark(ctx, pad, bar * 0.18, bar * 0.64);
   ctx.fillStyle = "#e8ecff";
   ctx.font = `900 ${bar * 0.5}px ${TEXTURE_FONT}`;
   ctx.textBaseline = "middle";

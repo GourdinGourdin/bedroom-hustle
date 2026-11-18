@@ -1,9 +1,13 @@
 /* The Office view's overlays: the funding offer and the team counters. */
 
+/*
+ * Bottom left of the view: the empty corner under the room's left edge. At
+ * the top they covered the brick wall's signs (the DISRUPT neon, the rack).
+ */
 .office-offer,
 .office-offer-wait {
   position: absolute;
-  top: var(--s3);
+  bottom: var(--s3);
   left: var(--s3);
   z-index: 2;
   font-family: var(--font-ui);
@@ -105,7 +109,7 @@
 
 @keyframes office-offer-in {
   from {
-    transform: translateY(-10px) scale(0.94);
+    transform: translateY(10px) scale(0.94);
   }
 }
 
@@ -121,7 +125,7 @@
 /* Small views (phones): a compact card in one block. */
 @media (max-width: 860px) {
   .office-offer {
-    top: var(--s2);
+    bottom: var(--s2);
     left: var(--s2);
     width: 168px;
     padding: 6px 10px 8px;
@@ -154,7 +158,7 @@
     min-height: 28px;
   }
   .office-offer-wait {
-    top: var(--s2);
+    bottom: var(--s2);
     left: var(--s2);
   }
   .scene3d .scene3d-label.office-team-count {
