@@ -12,7 +12,7 @@
 export type P3 = readonly [number, number, number];
 
 /** A point on the plane at `r` from the Sun, `deg` degrees round from +u towards +v. */
-function polar(r: number, deg: number, z = 0): P3 {
+export function polar(r: number, deg: number, z = 0): P3 {
   const a = (deg * Math.PI) / 180;
   return [r * Math.cos(a), r * Math.sin(a), z];
 }
@@ -37,8 +37,6 @@ export const JUPITER: P3 = polar(128, 205);
 export const SATURN: P3 = polar(176, 262);
 export const PROXIMA: P3 = polar(245, -14, 40);
 export const TRAPPIST: P3 = polar(320, -50, -28);
-/** Somewhere above the inner system for the star named after the player. */
-export const YOUR_STAR: P3 = polar(150, 120, 70);
 
 /** Planets' orbits around the Sun, drawn as faint rings. */
 export const ORBITS = [
@@ -115,6 +113,121 @@ export const FRAMES: readonly Frame[] = REGIONS.reduce<Frame[]>(
 
 export function frameFor(founded: number): Frame {
   return FRAMES[Math.max(0, Math.min(FRAMES.length - 1, founded - 1))]!;
+}
+
+// ------------------------------------------------------------------ upgrades
+
+/**
+ * Where each infrastructure item and wonder is built, and how big. Each is
+ * placed where the camera already looks when it usually becomes
+ * affordable, and sized as a share of the view's radius so it stays the
+ * same size on screen as the camera pulls back. Shares are radii.
+ */
+export const UPGRADE_SHARE = {
+  /** The orbital HQ's wheel. */
+  hq: 0.09,
+  /** The launch loop's length. */
+  loop: 0.3,
+  /** The logo asteroid. */
+  logo: 0.07,
+  /** The Mars elevator's tether length. */
+  elevator: 0.2,
+  /** Jupiter's ring, outer edge, as a multiple of Jupiter's drawn radius. */
+  ring: 2.5,
+  /** The starlight bottle's height. */
+  bottle: 0.11,
+  /** The Dyson swarm's outer shell, as a multiple of the Sun's drawn radius. */
+  swarm: 3.8,
+  /** The wormhole's mouth. */
+  wormhole: 0.08,
+  /** Half the simulation cube's side. */
+  sim: 0.1,
+} as const;
+
+/** The view radius each item is designed for: the frame on screen when it usually becomes affordable. */
+export const UPGRADE_DESIGN_R: Record<string, number> = {
+  "orbital-hq": 104,
+  launchpad: 104,
+  "moon-logo": 128,
+  "space-elevator": 128,
+  ring: 159,
+  star: 233,
+  dyson: 233,
+  wormhole: 271,
+  simulation: 271,
+};
+
+const deg = (d: number) => (d * Math.PI) / 180;
+/** The launch loop leaves Earth straight out from the Sun. */
+export const LOOP_HEADING = deg(52);
+/** The orbital HQ, parked on Earth's orbit behind it, near where L5 would be. */
+export const HQ_SPOT: P3 = polar(56, -12, -3);
+export const LOGO_ROCK: P3 = polar(88, 292, -2);
+export const WORMHOLE: P3 = polar(192, -33, -4);
+export const SIMULATION: P3 = polar(138, 14, 0);
+
+/**
+ * How big an item is drawn for view radius `viewR`: in step with the view
+ * (a share of its radius), but the inner system's pieces stop growing at
+ * some point so they never crowd the Sun, Earth and each other once the
+ * camera has pulled back to the stars.
+ */
+export function upgradeViewR(id: string, viewR: number): number {
+  const design = UPGRADE_DESIGN_R[id] ?? viewR;
+  return Math.min(viewR, design * (UPGRADE_GROWTH[id] ?? Infinity));
+}
+
+/** How many times its designed size an inner-system item may grow to. */
+const UPGRADE_GROWTH: Record<string, number> = {
+  "orbital-hq": 1.7,
+  launchpad: 1.7,
+  "moon-logo": 1.6,
+  "space-elevator": 1.6,
+};
+
+/** The circle (with a height) an item takes up when drawn for view radius `viewR`. */
+export function upgradeRegion(id: string, viewR: number): Frame | null {
+  const R = upgradeViewR(id, viewR);
+  // Height above or below the plane shows on screen much like distance across it.
+  const at = (p: P3, r: number): Frame => ({ u: p[0], v: p[1], r: r + Math.abs(p[2]) * 0.8, z: 0 });
+  switch (id) {
+    case "orbital-hq":
+      return at(HQ_SPOT, R * UPGRADE_SHARE.hq + 2);
+    case "launchpad": {
+      const half = (R * UPGRADE_SHARE.loop) / 2;
+      return at([EARTH[0] + Math.cos(LOOP_HEADING) * half, EARTH[1] + Math.sin(LOOP_HEADING) * half, 0], half + 3);
+    }
+    case "moon-logo":
+      return at(LOGO_ROCK, R * UPGRADE_SHARE.logo + 2);
+    case "space-elevator":
+      return { u: MARS[0], v: MARS[1], r: R * (UPGRADE_SHARE.elevator * 0.8 + 0.05), z: 0 };
+    case "ring":
+      return at(JUPITER, R * 0.04 * UPGRADE_SHARE.ring + 2);
+    case "star":
+      // The bottle hangs from Proxima towards the plane: within its footprint seen from above.
+      return { u: PROXIMA[0], v: PROXIMA[1], r: R * 0.07 + 6, z: 0 };
+    case "dyson":
+      return at(SUN, R * 0.032 * UPGRADE_SHARE.swarm + 2);
+    case "wormhole":
+      return at(WORMHOLE, R * UPGRADE_SHARE.wormhole * 1.6 + 2);
+    case "simulation":
+      return { u: SIMULATION[0], v: SIMULATION[1], r: R * (UPGRADE_SHARE.sim * 1.5 + 0.16 * 0.8), z: 0 };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The camera's frame with `founded` colonies and the items in `owned`: the
+ * colonies' frame, widened to hold anything bought before its usual time.
+ */
+export function frameWith(founded: number, owned: readonly string[]): Frame {
+  let f = frameFor(founded);
+  for (const id of owned) {
+    const region = upgradeRegion(id, UPGRADE_DESIGN_R[id] ?? f.r);
+    if (region) f = enclose(f, region);
+  }
+  return f;
 }
 
 /**

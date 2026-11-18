@@ -1,7 +1,7 @@
 /* The Universe stage's star map: chips, the anomaly button, the pull-back fade. */
 
 .uni-view {
-  /* Sideways drags turn the map; vertical swipes still scroll the page on a phone. */
+  /* Sideways drags turn the map and pinches zoom it; vertical swipes still scroll the page on a phone. */
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
@@ -75,6 +75,83 @@
   height: 100%;
   background: #fff;
   transform-origin: left center;
+}
+
+/* A purchase's name for a few seconds after it is bought, hanging below it. */
+.uni-tag {
+  gap: 7px;
+  pointer-events: none;
+}
+
+.uni-tag-new {
+  padding: 1px 6px 2px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1b1405;
+  background: var(--money);
+}
+
+/* Zoom: + and − (and reset once zoomed), stacked at the map's right edge. */
+.uni-zoom {
+  position: absolute;
+  right: var(--s3);
+  bottom: var(--s3);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.uni-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font: 700 12px/1 var(--font-ui);
+  cursor: pointer;
+  transition: background 120ms, transform 120ms;
+}
+
+.uni-zoom-btn:hover {
+  background: color-mix(in srgb, var(--surface) 88%, white 12%);
+}
+
+.uni-zoom-btn:active {
+  transform: scale(0.94);
+}
+
+.uni-zoom-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.uni-zoom-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.uni-zoom-reset {
+  order: -1;
+  padding: 0 12px 0 10px;
+  white-space: nowrap;
 }
 
 /* The anomaly: a zero-size anchor on the signal, the button centred on it. */
@@ -258,6 +335,24 @@
   .uni-anomaly-tag {
     font-size: 11px;
     padding: 3px 8px 4px;
+  }
+
+  .uni-zoom {
+    right: var(--s2);
+    bottom: var(--s2);
+    gap: 5px;
+  }
+
+  .uni-zoom-btn {
+    min-width: 34px;
+    height: 34px;
+  }
+
+  /* Leave the zoom buttons room at the right. */
+  .uni-hint {
+    left: var(--s2);
+    transform: none;
+    max-width: calc(100% - 64px);
   }
 }
 

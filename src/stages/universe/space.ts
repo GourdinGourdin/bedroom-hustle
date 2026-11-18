@@ -353,33 +353,21 @@ export function starBody(kind: "sun" | "dwarf", radius: number, halo: string): B
   return { group, spin, fixed, radius };
 }
 
-/** Saturn's rings, flat on the planet's equator; `brand` repaints them in the company's colours. */
-export function rings(inner: number, outer: number, brand: boolean): THREE.Mesh {
+/** Saturn's rings, flat on the planet's equator. */
+export function rings(inner: number, outer: number): THREE.Mesh {
   const tex = canvasTexture(512, 512, (ctx, w) => {
     const c = w / 2;
-    const r = rng(brand ? 5 : 3);
+    const r = rng(3);
     for (let rad = c; rad > c * (inner / outer); rad -= 2) {
-      const t = rad / c;
       const a = 0.35 + r() * 0.5;
-      ctx.strokeStyle = brand
-        ? `hsla(${300 + t * 90}, 95%, ${60 + r() * 10}%, ${a})`
-        : `rgba(${220 + r() * 30}, ${190 + r() * 30}, ${140 + r() * 30}, ${a})`;
+      ctx.strokeStyle = `rgba(${220 + r() * 30}, ${190 + r() * 30}, ${140 + r() * 30}, ${a})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(c, c, rad, 0, Math.PI * 2);
       ctx.stroke();
     }
   });
-  const m = new THREE.MeshStandardMaterial({
-    map: tex,
-    transparent: true,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    roughness: 0.9,
-    emissive: brand ? "#ff4fb0" : "#000000",
-    emissiveMap: brand ? tex : null,
-    emissiveIntensity: brand ? 1.6 : 0,
-  });
+  const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9 });
   const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 128), m);
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
@@ -533,151 +521,6 @@ export function colonyBase(radius: number, color: string): THREE.Group {
   tip.position.set(0, radius * 1.67, 0);
   g.add(tip);
   return g;
-}
-
-/** The orbital headquarters: a ring station with spokes, a hub and a lit logo. */
-export function station(radius: number): THREE.Group {
-  const g = new THREE.Group();
-  const hull = mat("#e9ecf3", { rough: 0.45, metal: 0.3 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.16, 12, 48), hull);
-  ring.rotation.x = Math.PI / 2;
-  g.add(ring);
-  const lights = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.05, 6, 48), glow(COLORS.cyan, 0.9));
-  lights.rotation.x = Math.PI / 2;
-  lights.position.y = radius * 0.13;
-  g.add(lights);
-  for (let i = 0; i < 4; i++) {
-    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.05, radius * 0.05, radius * 2, 6), hull);
-    spoke.rotation.z = Math.PI / 2;
-    spoke.rotation.y = (i * Math.PI) / 4;
-    g.add(spoke);
-  }
-  const hub = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.3, 16, 12), mat(COLORS.gold, { emissive: COLORS.gold, ei: 0.35, rough: 0.4 }));
-  g.add(hub);
-  // The ball pit, in a glass bubble on top. Mandatory fun.
-  const pit = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.2, 12, 10), glow(COLORS.pink, 0.7));
-  pit.position.y = radius * 0.32;
-  g.add(pit);
-  return g;
-}
-
-/** A space elevator: a tether straight up from the surface to a counterweight station. */
-export function elevator(radius: number): THREE.Group {
-  const g = new THREE.Group();
-  const height = radius * 2.6;
-  const tether = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.018, radius * 0.018, height, 6), mat("#cfe6ff", { emissive: "#7fb8ff", ei: 0.25, metal: 0.4, rough: 0.3 }));
-  tether.position.y = radius + height / 2;
-  g.add(tether);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.5, radius * 0.22, radius * 0.5), mat("#e9ecf3", { rough: 0.4, metal: 0.4 }));
-  top.position.y = radius + height;
-  g.add(top);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.08, 10, 8), glow(COLORS.red, 3));
-  lamp.position.y = radius + height + radius * 0.18;
-  g.add(lamp);
-  // A climber car part way up.
-  const car = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.16, radius * 0.22, radius * 0.16), glow(COLORS.gold, 1.6));
-  car.name = "car";
-  g.add(car);
-  g.userData.height = height;
-  return g;
-}
-
-/** A launch tower on the surface, pointing up. */
-export function launchTower(radius: number): THREE.Group {
-  const g = new THREE.Group();
-  const steel = mat("#c9ced8", { metal: 0.5, rough: 0.4 });
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.08, radius * 0.5, radius * 0.08), steel);
-  tower.position.set(radius * 0.1, radius * 1.2, 0);
-  g.add(tower);
-  const rocket = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.04, radius * 0.06, radius * 0.4, 10), mat("#f4f1ea"));
-  rocket.position.set(0, radius * 1.18, 0);
-  g.add(rocket);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.04, radius * 0.1, 10), mat(COLORS.red));
-  nose.position.set(0, radius * 1.43, 0);
-  g.add(nose);
-  return g;
-}
-
-/** A Dyson swarm: a few hundred glinting panels on tilted orbits round the star. */
-export function dysonSwarm(radius: number, count: number): { group: THREE.Group; frame: (t: number) => void } {
-  const group = new THREE.Group();
-  const r = rng(99);
-  const panels = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(radius * 0.16, radius * 0.02, radius * 0.1),
-    new THREE.MeshStandardMaterial({ color: "#2a5dc8", emissive: "#5fb4ff", emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.3 }),
-    count,
-  );
-  const orbits = Array.from({ length: count }, (_, i) => ({
-    ring: i % 5,
-    a: r() * Math.PI * 2,
-    d: radius * (1.55 + (i % 5) * 0.16 + r() * 0.08),
-    speed: 0.12 + r() * 0.05,
-  }));
-  const tilts = [0.2, -0.5, 0.9, -1.1, 1.4].map((x) => new THREE.Euler(x, x * 0.7, 0));
-  const dummy = new THREE.Object3D();
-  const v = new THREE.Vector3();
-  group.add(panels);
-  return {
-    group,
-    frame: (t) => {
-      orbits.forEach((o, i) => {
-        const a = o.a + t * o.speed;
-        v.set(Math.cos(a) * o.d, 0, Math.sin(a) * o.d).applyEuler(tilts[o.ring]!);
-        dummy.position.copy(v);
-        dummy.lookAt(0, 0, 0);
-        dummy.updateMatrix();
-        panels.setMatrixAt(i, dummy.matrix);
-      });
-      panels.instanceMatrix.needsUpdate = true;
-    },
-  };
-}
-
-/** A swirling wormhole mouth with a toll booth and barrier beside it. */
-export function wormhole(radius: number): { group: THREE.Group; swirl: THREE.Mesh } {
-  const group = new THREE.Group();
-  const swirlTex = canvasTexture(256, 256, (ctx, w) => {
-    const c = w / 2;
-    for (let i = 0; i < 260; i++) {
-      const t = i / 260;
-      const a = t * Math.PI * 9;
-      const rad = c * (1 - t) * 0.95;
-      ctx.strokeStyle = `hsla(${250 + t * 80}, 90%, ${55 + t * 30}%, ${0.15 + t * 0.6})`;
-      ctx.lineWidth = 6 * (1 - t) + 1;
-      ctx.beginPath();
-      ctx.arc(c, c, rad, a, a + 1.4);
-      ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(c, c, 0, c, c, c * 0.3);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(1, "rgba(160,120,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, w);
-  });
-  const swirl = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 48),
-    new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-  );
-  group.add(swirl);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.08, 10, 48), glow(COLORS.violet, 1.2));
-  group.add(rim);
-  group.add(glowSprite("#a68bff", radius * 3.4, 0.3));
-  // The toll booth: a little cabin and a striped barrier.
-  const booth = new THREE.Group();
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.4, radius * 0.5, radius * 0.4), mat("#f4f1ea"));
-  booth.add(cabin);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.5, radius * 0.08, radius * 0.5), mat(COLORS.red));
-  roof.position.y = radius * 0.29;
-  booth.add(roof);
-  const window_ = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.42, radius * 0.16, radius * 0.3), glow(COLORS.gold, 1.4));
-  window_.position.y = radius * 0.08;
-  booth.add(window_);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.9, radius * 0.06, radius * 0.06), mat(COLORS.red));
-  bar.position.set(radius * 0.62, radius * 0.05, 0);
-  booth.add(bar);
-  booth.position.set(radius * 1.15, -radius * 0.7, 0);
-  group.add(booth);
-  return { group, swirl };
 }
 
 /**
