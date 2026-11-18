@@ -5,6 +5,11 @@
   text-align: center;
 }
 
+.ratrace-gpu-count.is-narrow {
+  padding: 2px 8px 3px;
+  font-size: 11px;
+}
+
 .ratrace-you {
   color: #1d1f40;
   background: #b6f25a;
@@ -298,19 +303,44 @@
   }
 }
 
-/* A small view (a phone): the countdown keeps the time, the count and what each grade needs, in three lines. */
+/*
+ * A small view (a phone): the countdown keeps the time, the count and what
+ * each grade needs, in two lines, small enough to sit in the dark band the
+ * lab's camera leaves above the walls on a narrow view (lab3d.ts): left of
+ * the office's whiteboard, above the door sign and the windows.
+ */
 @container ((max-width: 560px) and (max-height: 420px)) or (max-height: 330px) {
-  /* Over the top of the left wall, where it hides no desk. */
   .rr-clock {
-    top: 8px;
+    top: 6px;
     bottom: auto;
-    left: 8px;
-    width: min(196px, calc(100% - 16px));
-    padding: 6px 9px 7px;
+    left: 6px;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    column-gap: 8px;
+    width: auto;
+    max-width: min(166px, calc(100% - 12px));
+    padding: 4px 7px 5px;
     border-radius: var(--r-md);
   }
+  .rr-clock-head {
+    justify-content: flex-start;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .rr-clock-time {
+    font-size: 12px;
+  }
+  .rr-clock-row .rr-track {
+    display: none;
+  }
+  .rr-clock .rr-grades {
+    grid-column: 1 / -1;
+    display: flex;
+    margin-top: 3px;
+  }
   .rr-clock-title {
-    font-size: var(--text-xs);
+    font-size: 11px;
   }
   .rr-clock-word {
     display: none;
@@ -324,10 +354,15 @@
     display: none;
   }
   .rr-clock-row {
-    margin: 3px 0 3px;
+    margin: 0;
+    justify-self: end;
+    white-space: nowrap;
   }
   .rr-clock-count {
-    font-size: var(--text-xs);
+    font-size: 11px;
+  }
+  .rr-clock-count strong {
+    font-size: 12px;
   }
   .rr-grades {
     gap: 2px;
@@ -350,11 +385,12 @@
     font-size: var(--num-lg);
   }
   .rr-grade {
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 0;
     padding: 1px 4px;
     font-size: 10px;
-    line-height: 1.15;
+    line-height: 1.12;
     white-space: nowrap;
   }
 }
