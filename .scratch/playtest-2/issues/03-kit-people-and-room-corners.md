@@ -7,7 +7,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** needs-info
+**Status:** done
 
 **Model:** Opus 5.5, high effort
 
@@ -15,7 +15,7 @@ Owner's words: "the corners like the left and the right corners of the room are 
 
 - [x] No object behind any person's neck, seated or standing, in any of the three room stages
 - [x] Headphones sit correctly on every person who wears them, seen from the game's camera
-- [ ] Wall/floor corners show no flicker in the Room, Rat Race and Office, in full and light quality
+- [x] Wall/floor corners show no flicker in the Room, Rat Race and Office, in full and light quality
 - [x] The Room is checked empty, mid and full at 1280×800 and phone width; anything found is fixed
 - [x] This ticket owns `src/scene3d/` and `src/stages/room/`. Tickets 04 and 05 work the Rat Race and Office folders after this one merges
 
@@ -27,22 +27,7 @@ Owner's words: "the corners like the left and the right corners of the room are 
 
 **Wall corners** (`roomShell`): the cause was two faces in the same plane. Each back wall was a box running from the slab's bottom (z = -1.4) to the top, and the floor slab ran under it, so the wall's end face and the slab's edge face both covered the same patch at the two outer corners; which one won changed from frame to frame with the camera sway. The walls now stand on the slab (z = 0 up). Below the floor line there is only the slab's brown edge and above it only the wall's end, meeting on one line. Checked by sampling the pixels at the old overlap over 60 sway frames: one colour every frame in full and light quality in the Room and the Office. With the old geometry put back in the page, the same probe flips between dark and brown.
 
-**Rat Race corners: needs a stage change (ticket 04).** The Rat Race does not use `roomShell`: `buildShell` in `src/stages/ratrace/lab3d.ts` has its own copy of the old geometry, so it still flickers (measured: its corner pixels flip between the slab and wall colours). Shortening its walls the same way in the page fixed it (one colour over 60 frames). The change for ticket 04: replace the floor and wall boxes and the two skirting boxes in `buildShell` with
-
-```ts
-roomShell(b, {
-  size: [N, M],
-  wall: H,
-  floorTop: new THREE.MeshStandardMaterial({ map: carpet, roughness: 0.95 }),
-  slab: ["#4a5168", "#3a4054"],
-  wallMaterials: [mat("#d5dae5", { rough: 0.9 }), mat("#dde1ea", { rough: 0.9 })],
-  trim: "#f7f8fb",
-  skirt: "#c9cfdb",
-  skirtHeight: 1,
-});
-```
-
-keeping the carpet texture and the two brand stripes as they are. `roomShell` now takes these options for that purpose: `floorTop` (any floor material), `slab` (edge and underside colours), `wallMaterials` (plain wall materials instead of the painted texture), `skirt` and `skirtHeight`.
+**Rat Race corners** (`src/stages/ratrace/lab3d.ts`, `buildShell` only, agreed with the Main session): the Rat Race did not use `roomShell`. Its `buildShell` had its own copy of the old geometry and flickered (its corner pixels flipped between the wall and slab colours across sway frames). `buildShell` now calls `roomShell` with the lab's own carpet, slab colours, plain wall materials, trim and skirting; the brand stripes are unchanged. Checked by the same 60-frame pixel test (one colour per point in full and light quality) and by eye: the lab looks the same. For this, `roomShell` gained the options `floorTop` (any floor material), `slab` (edge and underside colours), `wallMaterials` (plain wall materials instead of the painted texture), `skirt` and `skirtHeight`. Nothing else in the Rat Race was changed; ticket 04 has nothing to do for the corners.
 
 **Office (ticket 05):** uses `roomShell`, so it is fixed with no Office change. Nothing else found for ticket 05 from this ticket.
 
