@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { CasinoWindow } from "../../casino";
+import { CasinoLogo, CasinoWindow } from "../../casino";
 import type { StageViewProps } from "../types";
 import { ClaudeWindow } from "./ClaudeWindow";
 import {
@@ -123,6 +123,7 @@ export function ScreenView({ view, act, reducedMotion }: StageViewProps) {
           <DesktopIcon
             glyph="cards"
             tone="casino"
+            art={<CasinoLogo size={44} className="screen-icon-logo" />}
             label="Casino"
             open={casinoOpen}
             selected={selected === "casino"}

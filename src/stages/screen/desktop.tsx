@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { GameView, GigView } from "../../rules/rules";
 import { ProgressBar, formatIncome, formatMoney, formatPayout } from "../../ui/kit";
+import { CasinoLogo } from "../../casino";
 import { AppTile, GIG_GLYPHS, Glyph } from "./glyphs";
 import type { GlyphName, TileTone } from "./glyphs";
 
@@ -295,7 +296,7 @@ export function Taskbar({ claudeFront, casinoOpen, onClaude, onCasino, adblock, 
         </button>
         {casinoOpen && (
           <button type="button" className="screen-task" data-front={!claudeFront || undefined} onClick={onCasino}>
-            <AppTile glyph="cards" tone="casino" size={20} />
+            <CasinoLogo size={20} />
             Casino
           </button>
         )}

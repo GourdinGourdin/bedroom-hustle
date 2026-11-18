@@ -29,8 +29,11 @@
   gap: var(--s2);
 }
 
-.casino-title-chip .casino-chip {
-  --chip: 18px;
+/* The logo: a tile with its own soft shadow, like the desktop's app tiles. */
+.casino-logo {
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
 }
 
 .casino-caps {
