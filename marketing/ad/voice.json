@@ -1,0 +1,20 @@
+{
+  "voice": "af_heart",
+  "speed": 1.08,
+  "lines": [
+    { "id": "hook1", "text": "He learned AI in his bedroom." },
+    { "id": "hook2", "text": "Now he owns space." },
+    { "id": "brand", "text": "This is AI Hustle. The idle game where AI does the work, and you take the credit." },
+    { "id": "screen1", "text": "Start with one laptop, one chatbot, and a PDF nobody read." },
+    { "id": "screen2", "text": "Save a prompt, and it works for you. Forever." },
+    { "id": "screen3", "text": "Feeling lucky? Bet it all at the casino." },
+    { "id": "screen4", "text": "Then buy a real desk, and level up." },
+    { "id": "room", "text": "Hire AI agents. Post a thread. Double your income while you sleep." },
+    { "id": "ratrace", "text": "Get hired by OmniMind. Rerun the evals until they pass." },
+    { "id": "office", "text": "Quit. Found your own startup. Investors? Take the money." },
+    { "id": "world", "text": "Go public. Take every market on Earth. Become too big to regulate." },
+    { "id": "universe1", "text": "And when Earth runs out, go up." },
+    { "id": "universe2", "text": "The final purchase? A simulation of a guy, learning AI, in his bedroom." },
+    { "id": "cta", "text": "AI Hustle. Free to play, right in your browser. Start your hustle now." }
+  ]
+}
