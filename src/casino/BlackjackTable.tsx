@@ -142,10 +142,12 @@ function HandSpot({
         {cards.length === 0 && <span className="casino-hand-slot" />}
       </div>
       <div className="casino-seat-foot">
-        <Total cards={cards} label={label} />
-        {outcome && label === undefined && <span className="casino-hand-tag">{HAND_TAG[outcome]}</span>}
-        <span className="casino-spot" title={hand.bets === 2 ? "Doubled" : undefined}>
-          <ChipStack amount={amount} label={hand.bets === 2 ? `${formatMoney(amount)} ×2` : formatMoney(amount)} />
+        <span className="casino-hand-score">
+          <Total cards={cards} label={label} />
+          {outcome && label === undefined && <span className="casino-hand-tag">{HAND_TAG[outcome]}</span>}
+        </span>
+        <span className="casino-spot">
+          <ChipStack amount={amount} label={hand.bets === 2 ? `${formatMoney(amount)} · doubled` : formatMoney(amount)} />
         </span>
       </div>
     </div>

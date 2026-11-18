@@ -557,9 +557,16 @@
   box-shadow: inset 0 0 0 1.5px rgb(191 240 214 / 0.16);
 }
 
-.casino-seat-player[data-split] .casino-seat-foot {
-  flex-wrap: wrap;
+.casino-hand-score {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+}
+
+.casino-seat-player[data-split] .casino-seat-foot {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
 .casino-seat-player[data-split] .casino-spot-hand[data-active] {
@@ -844,12 +851,13 @@
 
 .casino-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--s2);
 }
 
 .casino-actions .btn {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 8px;
 }
 
 .casino-fine {
