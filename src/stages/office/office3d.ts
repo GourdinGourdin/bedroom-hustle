@@ -346,6 +346,21 @@ function buildFounder(
 ) {
   const T = FOUNDER_DESK.h;
   const u = FOUNDER_DESK.u;
+  // A rug in the brand's colours marks the founder's corner.
+  const rw = FOUNDER_DESK.width + 2;
+  const rl = 17;
+  const rug = canvasTexture(512, Math.round((512 * rl) / rw), (ctx, w, h) => {
+    ctx.fillStyle = "#26304a";
+    ctx.beginPath();
+    ctx.roundRect(4, 4, w - 8, h - 8, 18);
+    ctx.fill();
+    ctx.strokeStyle = BRAND.mintDeep;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.roundRect(22, 22, w - 44, h - 44, 10);
+    ctx.stroke();
+  });
+  b.pic("T", u - rw / 2, 0.6, 0.04, rw, rl, printed(rug, true));
   b.place(desk({ width: FOUNDER_DESK.width, depth: FOUNDER_DESK.depth, height: T, style: "wood" }).group, u, 0);
   const main = monitor({ width: 9.4, height: 5.8, lift: 1.8 });
   b.place(main.group, u, FOUNDER_DESK.monitorV, T);

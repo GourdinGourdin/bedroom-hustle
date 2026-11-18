@@ -53,9 +53,9 @@ export const WALL = {
   /** Before the logo: a sheet of printer paper with the working name. */
   paperSign: L(31.5, 40, 15.8, 21.6, 0.1),
   /** The framed certificate of incorporation, landscape. */
-  certificate: L(48.6, 56, 14.6, 20.4, 0.35),
+  certificate: L(48.8, 57.8, 14.2, 21.1, 0.35),
   /** The big factory windows with their sill (a feature of the wall, not an item). */
-  windows: L(58.2, 90.8, 9, 23.3, 1.4),
+  windows: L(59.7, 90.8, 9, 23.3, 1.4),
   /** Mesh Wi-Fi pucks: over the meeting room, beside the rack, between neon and whiteboard. */
   puckMeeting: L(9.75, 12.25, 20.75, 23.25, 0.7),
   puckRack: R(21.6, 24.1, 20.8, 23.3, 0.7),
@@ -71,7 +71,7 @@ export const WALL = {
 export type WallItemId = keyof typeof WALL;
 
 /** The big windows on the back wall (glass only, inside the frame), and the coffee bar under them. */
-export const WINDOWS = { u0: 59, u1: 90, z0: 10, z1: 23 };
+export const WINDOWS = { u0: 60.5, u1: 90, z0: 10, z1: 23 };
 export const COFFEE = { u0: 66, u1: 90, v0: 0, v1: 6, h: 9.2 };
 
 /** Along the left wall: the server rack and the GPU cluster. */
